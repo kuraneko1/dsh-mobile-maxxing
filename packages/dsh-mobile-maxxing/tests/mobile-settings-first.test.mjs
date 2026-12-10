@@ -30,9 +30,10 @@ function fixture(label, active = label, mobileMode = true, closeLabel = "閉じ�
   const action = button("Close", false);
   const contentButton = button("Close");
   const header = { children: [{ tagName: "DIV", children: [action] }, close] };
-  const modal = { headers: [header],
+  const modal = { headers: [header], directHeaders: [],
     querySelectorAll(selector) {
       if (selector === ":scope > nav + div > div:first-child") return this.headers;
+      if (selector === ":scope > nav + div") return this.directHeaders;
       if (selector === "nav button") return tabs;
       if (selector === "[data-rdsh-settings-close]") return [close, action, contentButton, ...tabs].filter((item) => item.hasAttribute("data-rdsh-settings-close"));
       throw new Error(`Unexpected selector: ${selector}`);
@@ -101,4 +102,16 @@ test("does not touch desktop tabs", () => {
 
 test("Mobile sorts before the stock General order of zero", () => {
   assert.match(source, /id: "mobile-ux",\s+order: -1,/);
+});
+
+test("0.2.2+ flat grid SettingsRoot header tags the direct close button", () => {
+  const f = fixture("General", "Models");
+  const actionsDiv = { tagName: "DIV", children: [f.action] };
+  const directHeader = { children: [actionsDiv, f.close] };
+  f.modal.headers = [actionsDiv];
+  f.modal.directHeaders = [directHeader];
+  f.run();
+  assert(f.close.hasAttribute("data-rdsh-settings-close"));
+  assert(!f.action.hasAttribute("data-rdsh-settings-close"));
+  assert(!f.contentButton.hasAttribute("data-rdsh-settings-close"));
 });

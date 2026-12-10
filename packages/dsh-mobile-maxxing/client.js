@@ -308,17 +308,29 @@ window.__ModuleLoader__.load({
       return () => localChatListeners.delete(listener);
     }
 
+    const GENERAL_ITEM_SLOTS = [
+      "settings.general.item",
+      "settings.general.group.display.item",
+      "settings.general.group.interaction.item",
+    ];
+
     /** Find the upstream settings entry that owns one preference. */
     function localChatEntry(ctx, spec) {
-      let entries;
-      try {
-        entries = typeof ctx.slots?.entries === "function" ? ctx.slots.entries("settings.general.item") : undefined;
-      } catch (error) {
-        return { reason: "entries-failed" };
+      if (typeof ctx.slots?.entries !== "function") return { reason: "entries-missing" };
+      let anyArray = false;
+      for (const slotName of GENERAL_ITEM_SLOTS) {
+        let entries;
+        try {
+          entries = ctx.slots.entries(slotName);
+        } catch (error) {
+          return { reason: "entries-failed" };
+        }
+        if (!Array.isArray(entries)) continue;
+        anyArray = true;
+        const entry = entries.find((candidate) => candidate?.options?.id === spec.entry);
+        if (entry !== undefined) return { entry };
       }
-      if (!Array.isArray(entries)) return { reason: "entries-missing" };
-      const entry = entries.find((candidate) => candidate?.options?.id === spec.entry);
-      return entry === undefined ? { reason: "entry-missing" } : { entry };
+      return anyArray ? { reason: "entry-missing" } : { reason: "entries-missing" };
     }
 
     /** Resolve the live store for one preference, or the reason it is absent. */
@@ -454,11 +466,11 @@ window.__ModuleLoader__.load({
     function attachLocalChat(ctx) {
       ctx.effect(() => {
         bindLocalChat(ctx);
-        const stop = typeof ctx.slots?.subscribe === "function"
-          ? ctx.slots.subscribe("settings.general.item", () => bindLocalChat(ctx))
-          : undefined;
+        const stops = typeof ctx.slots?.subscribe === "function"
+          ? GENERAL_ITEM_SLOTS.map((slotName) => ctx.slots.subscribe(slotName, () => bindLocalChat(ctx)))
+          : [];
         return () => {
-          stop?.();
+          for (const stop of stops) stop?.();
           disposeLocalChat();
         };
       }, "rdsh-mobile-ux: local chat policy");
@@ -3708,14 +3720,20 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
     function decorateMobileSettingsTabs(modal) {
       if (!phone() || modal === null) return;
       const generalLabel = readGeneralSettingsLabel();
-      // The upstream panel has nav + content > header > actions, close.
+      // The upstream panel has nav + content > header > actions, close (0.2.1),
+      // or nav + header > actions, close directly under the grid panel (0.2.2+).
       // Use that position, not a translated label or a CSS-module hash.
-      const headers = [...modal.querySelectorAll(":scope > nav + div > div:first-child")];
-      const candidates = headers.length === 1
-        ? [...headers[0].children].filter((child) => child.tagName === "BUTTON"
+      const closeIn = (containers) => (containers.length === 1
+        ? [...containers[0].children].filter((child) => child.tagName === "BUTTON"
           && child.querySelector(":scope > svg") !== null
           && child.querySelector(":scope > span") !== null)
-        : [];
+        : []);
+      const nested = [...modal.querySelectorAll(":scope > nav + div > div:first-child")];
+      let candidates = closeIn(nested);
+      if (candidates.length === 0) {
+        const direct = [...modal.querySelectorAll(":scope > nav + div")];
+        if (direct.length === 1) candidates = closeIn(direct);
+      }
       const close = candidates.length === 1 ? candidates[0] : null;
       for (const button of modal.querySelectorAll("[data-rdsh-settings-close]")) {
         if (button !== close) button.removeAttribute("data-rdsh-settings-close");
@@ -9212,6 +9230,10 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
       stopWorkspaceMenuWatch();
       document.documentElement.removeAttribute("data-rdsh-workspace-picking");
       if (state === null) return;
+      if (state.native === true) {
+        state.menu.removeAttribute("data-rdsh-workspace-menu");
+        return;
+      }
       state.input.removeEventListener("keydown", state.keydown);
       state.search.remove();
       state.empty.remove();
@@ -9283,13 +9305,14 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
      */
     function workspacePickerMenu() {
       const pickerOpen = workspacePickerOpen() || workspacePickerPending;
-      for (const menu of document.querySelectorAll('[role="menu"]')) {
-        if (menu.getAttribute("data-rdsh-workspace-menu") === "") return menu;
+      for (const menu of document.querySelectorAll('[role="menu"], [data-rdsh-workspace-menu]')) {
+        const surface = typeof menu.closest === "function" ? (menu.closest("[data-menu-popup]") ?? menu) : menu;
+        if (surface.getAttribute("data-rdsh-workspace-menu") === "") return surface;
         if (!pickerOpen) continue;
         const lists = workspaceMenuLists(menu);
         if (lists.length === 0) continue;
         if (!lists[0].every((row) => row.querySelector("svg") !== null)) continue;
-        return menu;
+        return surface;
       }
       return null;
     }
@@ -9391,6 +9414,16 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
         return;
       }
       clearWorkspacePicker();
+      const upstreamSearch = typeof menu.querySelector === "function"
+        ? menu.querySelector('input[role="searchbox"], input[type="search"]')
+        : null;
+      if (upstreamSearch !== null && upstreamSearch.closest?.("[data-rdsh-workspace-search]") === null) {
+        menu.setAttribute("data-rdsh-workspace-menu", "");
+        watchWorkspaceMenu(menu);
+        workspacePickerState = { menu, native: true };
+        workspacePickerPending = false;
+        return;
+      }
       const viewport = [...menu.children].find((child) => child.querySelector?.('button[role="menuitem"]') !== null && child.querySelector?.('button[role="menuitem"]') !== undefined);
       if (viewport === undefined) {
         workspacePickerPending = false;
@@ -15973,6 +16006,7 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
     height: 0 !important; min-height: 0 !important; padding: 0 !important;
     overflow: visible;
   }
+  html[data-rdsh-hide-settings] [data-shortcut-modal="settings"] [class*="VOzbGW_actions"],
   html[data-rdsh-hide-settings] [data-shortcut-modal="settings"] > nav + div > div:first-child [class*="VOzbGW_actions"] { display: none !important; }
   [data-shortcut-modal="settings"] > nav + div > div:last-child { padding: 0 12px 16px; }
 

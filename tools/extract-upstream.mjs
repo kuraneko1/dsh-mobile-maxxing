@@ -245,6 +245,89 @@ function isObjectFreeze(call) {
 		&& (callee.property.type === 'Identifier' && ['freeze', 'seal'].includes(callee.property.name));
 }
 
+function evalMemberKey(node, scope, seen) {
+	if (!node.computed) {
+		if (node.property.type === 'Identifier') return { ok: true, value: node.property.name };
+		if (node.property.type === 'Literal') return { ok: true, value: String(node.property.value) };
+		return { ok: false, reason: 'unsupported member property ' + node.property.type };
+	}
+	const key = evalPrimitive(node.property, scope, seen);
+	if (!key.ok) return key;
+	return { ok: true, value: String(key.value) };
+}
+
+function evalStaticContainer(node, scope, seen = new Set()) {
+	if (node === null || node === undefined) return { ok: false, reason: 'missing expression' };
+	if (node.type === 'ParenthesizedExpression') return evalStaticContainer(node.expression, scope, seen);
+	if (node.type === 'Identifier') {
+		const binding = scope.resolve(node.name);
+		if (binding === null) return { ok: false, reason: 'unknown binding "' + node.name + '"' };
+		if (binding.kind === 'param') return { ok: false, reason: 'runtime-only binding "' + node.name + '"' };
+		if (binding.kind === 'function' || binding.kind === 'class') return { ok: false, reason: '"' + node.name + '" is not a value expression' };
+		if (binding.init === null) return { ok: false, reason: '"' + node.name + '" has no static initializer' };
+		if (seen.has(binding)) return { ok: false, reason: 'cyclic value through "' + node.name + '"' };
+		seen.add(binding);
+		const result = evalStaticContainer(binding.init, binding.scope, seen);
+		seen.delete(binding);
+		return result;
+	}
+	if (node.type === 'CallExpression' && isObjectFreeze(node) && node.arguments.length === 1) {
+		return evalStaticContainer(node.arguments[0], scope, seen);
+	}
+	if (node.type === 'MemberExpression') {
+		const container = evalStaticContainer(node.object, scope, seen);
+		if (!container.ok) return container;
+		if (container.value === null || typeof container.value !== 'object') {
+			return { ok: false, reason: 'member access on non-object' };
+		}
+		const key = evalMemberKey(node, scope, seen);
+		if (!key.ok) return key;
+		if (!Object.hasOwn(container.value, key.value)) {
+			return { ok: false, reason: 'missing static property "' + key.value + '"' };
+		}
+		return { ok: true, value: container.value[key.value] };
+	}
+	if (node.type === 'ObjectExpression') {
+		const entries = Object.create(null);
+		for (const property of node.properties) {
+			if (property.type === 'SpreadElement') {
+				const spread = evalStaticContainer(property.argument, scope, seen);
+				if (!spread.ok) return spread;
+				if (spread.value === null || typeof spread.value !== 'object' || Array.isArray(spread.value)) {
+					return { ok: false, reason: 'spread of non-object' };
+				}
+				for (const [key, value] of Object.entries(spread.value)) entries[key] = value;
+				continue;
+			}
+			if (!isProperty(property)) return { ok: false, reason: 'unsupported object property ' + property.type };
+			const key = evalPropertyKey(property, scope);
+			if (!key.ok) return key;
+			const value = evalStaticContainer(property.value, scope, seen);
+			if (!value.ok) return value;
+			entries[key.value] = value.value;
+		}
+		return { ok: true, value: entries };
+	}
+	if (node.type === 'ArrayExpression') {
+		const items = [];
+		for (const element of node.elements) {
+			if (element === null) return { ok: false, reason: 'array hole' };
+			if (element.type === 'SpreadElement') {
+				const spread = evalStaticContainer(element.argument, scope, seen);
+				if (!spread.ok) return spread;
+				if (!Array.isArray(spread.value)) return { ok: false, reason: 'spread of non-array' };
+				items.push(...spread.value);
+				continue;
+			}
+			const value = evalStaticContainer(element, scope, seen);
+			if (!value.ok) return value;
+			items.push(value.value);
+		}
+		return { ok: true, value: items };
+	}
+	return evalPrimitive(node, scope, seen);
+}
+
 /**
  * Resolve a primitive value expression to a string/number/boolean/null.
  * @param {import('acorn').Node | null} node
@@ -269,6 +352,12 @@ function evalPrimitive(node, scope, seen = new Set()) {
 			const result = evalPrimitive(binding.init, binding.scope, seen);
 			seen.delete(binding);
 			return result;
+		}
+		case 'MemberExpression': {
+			const result = evalStaticContainer(node, scope, seen);
+			if (!result.ok) return result;
+			if (result.value === null || ['string', 'number', 'boolean'].includes(typeof result.value)) return result;
+			return { ok: false, reason: 'unsupported member value ' + typeof result.value };
 		}
 		case 'TemplateLiteral': {
 			let result = '';

@@ -24,7 +24,7 @@
 
 ## 运行条件
 
-- 验证对象 DSH 版本：**0.2.1-rc.2 / 0.2.1-rc.3 / 0.2.2-alpha.2 / 0.2.2-rc.1 / 0.2.2-rc.3 / 0.2.2-rc.4**
+- 验证对象 DSH 版本：**0.2.1-rc.2 / 0.2.1-rc.3 / 0.2.2-alpha.2 / 0.2.2-rc.1 / 0.2.2-rc.3 / 0.2.2-rc.4 / 0.2.2-rc.5 / 0.2.3-alpha.4**
 - 浏览器：当前版本的 Chrome / Edge / Safari（含 iOS 及 iPadOS 版本）
 - PWA 与 Web Push：必须通过 **HTTPS 或 localhost** 访问 DSH
 - 操作系统通知：浏览器及操作系统（OS）层面均需允许通知权限
@@ -150,7 +150,7 @@ v1.0.0 版本还增强了通知的可靠性与安全性：
 
 - 包含 65 个命名空间和 2915 个词条的翻译，无英语回退（fallback）内容。
 - 不包含在移动端主插件中；日语资源仅由独立的 `dsh-locale-ja` 包提供。
-- 兼容 DSH 0.2.1-rc.2 / rc.3 的对等依赖（peer dependency）。
+- 兼容 DSH 0.2.1-rc.2 / rc.3 / 0.2.2-alpha.2 / 0.2.2-rc.1 / 0.2.2-rc.3 / 0.2.2-rc.4 / 0.2.2-rc.5 / 0.2.3-alpha.4 的对等依赖（peer dependency）。
 - 若本地化翻译词典不完整，`pack-all` 将显示 `REFUSED`，且不会打包分发该语言包。
 
 详情请参阅 [`packages/dsh-locale-ja/README.md`](packages/dsh-locale-ja/README.md)。

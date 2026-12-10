@@ -13,6 +13,7 @@ import { createReadStream } from "node:fs";
 import { realpath, stat } from "node:fs/promises";
 import path from "node:path";
 import { pipeline } from "node:stream";
+import { checkConnectionAuth } from "./auth.js";
 
 /** Accepted config keys (documented in README.md). */
 export const DEFAULTS = {
@@ -157,17 +158,13 @@ export function apply(ctx, config) {
 		));
 		const disposeRoute = webCtx.webServer.register({
 			kind: "exact",
+			auth: "required",
 			path: LIVE_SPEED_PATH,
-			handler(req, res) {
-				if (typeof webCtx.connection?.requestRejection !== "function") {
-					res.writeHead(503);
-					res.end("authentication unavailable");
-					return;
-				}
-				const rejection = webCtx.connection.requestRejection(req);
+			handler(req, res, peer) {
+				const rejection = checkConnectionAuth(webCtx.connection, req, peer);
 				if (rejection !== undefined) {
 					res.writeHead(rejection);
-					res.end(rejection === 401 ? "unauthorized" : "forbidden");
+					res.end(rejection === 503 ? "authentication unavailable" : rejection === 401 ? "unauthorized" : "forbidden");
 					return;
 				}
 				if (req.method !== "GET" && req.method !== "HEAD") {
@@ -201,18 +198,14 @@ export function apply(ctx, config) {
 	ctx.inject(["webServer", "connection", "sessions"], (dlCtx) => {
 		const disposeRoute = dlCtx.webServer.register({
 			kind: "exact",
+			auth: "required",
 			path: DOWNLOAD_PATH,
-			handler(req, res) {
+			handler(req, res, peer) {
 				void (async () => {
-					if (typeof dlCtx.connection?.requestRejection !== "function") {
-						res.writeHead(503);
-						res.end("authentication unavailable");
-						return;
-					}
-					const rejection = dlCtx.connection.requestRejection(req);
+					const rejection = checkConnectionAuth(dlCtx.connection, req, peer);
 					if (rejection !== undefined) {
 						res.writeHead(rejection);
-						res.end(rejection === 401 ? "unauthorized" : "forbidden");
+						res.end(rejection === 503 ? "authentication unavailable" : rejection === 401 ? "unauthorized" : "forbidden");
 						return;
 					}
 					if (req.method !== "GET" && req.method !== "HEAD") {

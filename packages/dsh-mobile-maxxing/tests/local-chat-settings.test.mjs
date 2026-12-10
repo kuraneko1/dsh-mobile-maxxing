@@ -110,12 +110,17 @@ function createStorage(seed = {}) {
  * The seam sits after the desktop gate, so a desktop boot never installs it.
  * The harness never builds the React parts: it only needs the slots service.
  */
-function boot({ entries = { value: [] }, storage = createStorage(), mode = "mobile" } = {}) {
+function boot({ entries = { value: [] }, groupedEntries = null, storage = createStorage(), mode = "mobile" } = {}) {
 	let definition;
 	const entryRef = Array.isArray(entries) ? { value: entries } : entries;
 	const slotListeners = new Set();
 	const configWrites = [];
 	const errors = [];
+	const acceptedSlots = new Set([
+		"settings.general.item",
+		"settings.general.group.display.item",
+		"settings.general.group.interaction.item",
+	]);
 	const sandbox = {
 		window: {
 			__ModuleLoader__: {
@@ -145,9 +150,12 @@ function boot({ entries = { value: [] }, storage = createStorage(), mode = "mobi
 	const runtime = sandbox.__RDSH_LOCAL_CHAT_TEST__.localChat;
 	const ctx = {
 		slots: {
-			entries: (name) => (name === "settings.general.item" ? entryRef.value : []),
+			entries: (name) => {
+				if (groupedEntries !== null) return groupedEntries[name] ?? [];
+				return name === "settings.general.item" ? entryRef.value : [];
+			},
 			subscribe: (name, listener) => {
-				assert.equal(name, "settings.general.item");
+				assert.equal(acceptedSlots.has(name), true, `unexpected slot subscribe: ${name}`);
 				slotListeners.add(listener);
 				return () => slotListeners.delete(listener);
 			},
@@ -340,7 +348,7 @@ test("a late settings entry re-binds through the slot subscription", () => {
 	h.runtime.attachLocalChat(h.ctx);
 	assert.equal(h.runtime.status().available.workDetails, false, "the row bound before the entry existed");
 	ref.value = up.entries;
-	assert.equal(h.slotListeners.size, 1, "the slot subscription was not installed");
+	assert.equal(h.slotListeners.size, 3, "the slot subscriptions were not installed");
 	for (const listener of [...h.slotListeners]) listener();
 	assert.equal(h.runtime.status().available.workDetails, true, "the late entry was not bound");
 	assert.equal(h.runtime.setLocalChatValue("workDetails", "compact"), true);
@@ -352,7 +360,7 @@ test("the effect disposer unsubscribes and restores the Host value", () => {
 	const h = boot({ entries: up.entries });
 	h.runtime.attachLocalChat(h.ctx);
 	assert.equal(h.runtime.setLocalChatValue("collapse", "next-input"), true);
-	assert.equal(h.slotListeners.size, 1);
+	assert.equal(h.slotListeners.size, 3);
 	const dispose = h.sandbox.__dispose;
 	assert.equal(typeof dispose, "function", "attachLocalChat did not register an effect");
 	dispose();
@@ -427,4 +435,27 @@ test("both shipped packs carry the four settings' copy", () => {
 		assert.equal(typeof COPY.en[key], "string", `${key} is missing from en`);
 		assert.equal(typeof COPY.ja[key], "string", `${key} is missing from ja`);
 	}
+});
+
+test("0.2.3 grouped general settings slots bind and restore device choices", () => {
+	const up = upstreamEntries();
+	const groupedEntries = {
+		"settings.general.item": [],
+		"settings.general.group.display.item": [up.entries[0], up.entries[1]],
+		"settings.general.group.interaction.item": [up.entries[2]],
+	};
+	const h = boot({ groupedEntries });
+	h.runtime.attachLocalChat(h.ctx);
+
+	assert.equal(h.runtime.setLocalChatValue("workDetails", "compact"), true);
+	assert.equal(h.runtime.setLocalChatValue("performance", "compact"), true);
+	assert.equal(h.runtime.setLocalChatValue("busyEnter", "steer"), true);
+	assert.equal(up.transcript.getSnapshot(), "compact");
+	assert.equal(up.performance.getSnapshot(), "compact");
+	assert.equal(up.busyEnter.getSnapshot(), "steer");
+
+	h.runtime.disposeLocalChat();
+	assert.equal(up.transcript.getSnapshot(), "detailed");
+	assert.equal(up.performance.getSnapshot(), "detailed");
+	assert.equal(up.busyEnter.getSnapshot(), "queue");
 });

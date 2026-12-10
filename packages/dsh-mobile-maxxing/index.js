@@ -32,6 +32,7 @@
 import { createHash } from "node:crypto";
 import { applyNotify, normalizeNotifyConfig } from "./notify/host.js";
 import { apply as applyMobileUx } from "./lib/mobile-ux.js";
+import { checkConnectionAuth } from "./lib/auth.js";
 import { COPY, PROBES, copyFor, serviceWorkerCopy } from "./lib/copy.js";
 import { copyTable } from "./lib/copy-source.js";
 import { MANIFEST_FILE, MODE_GLOBAL, earlyModeScript } from "./lib/device-mode.js";
@@ -311,12 +312,12 @@ function methodNotAllowed(res, allow) {
 }
 
 function readOnly(handler) {
-	return async (req, res) => {
+	return async (req, res, ...args) => {
 		if (req.method !== "GET" && req.method !== "HEAD") {
 			methodNotAllowed(res, "GET, HEAD");
 			return;
 		}
-		await handler(req, res);
+		await handler(req, res, ...args);
 	};
 }
 
@@ -550,19 +551,22 @@ export function apply(ctx, config) {
     const webServer = updateCtx.webServer;
     const disposes = [];
     // Only an authenticated, explicit confirmation can install a release.
-    const guardUpdate = (req, res) => {
-      const connection = updateCtx.connection;
-      if (typeof connection?.requestRejection !== "function") { res.writeHead(503); res.end("authentication unavailable"); return false; }
-      const rejection = connection.requestRejection(req);
-      if (rejection !== undefined) { res.writeHead(rejection); res.end("forbidden"); return false; }
+    const guardUpdate = (req, res, peer) => {
+      const rejection = checkConnectionAuth(updateCtx.connection, req, peer);
+      if (rejection !== undefined) {
+        res.writeHead(rejection);
+        res.end(rejection === 503 ? "authentication unavailable" : rejection === 401 ? "unauthorized" : "forbidden");
+        return false;
+      }
       return true;
     };
     let checkedRelease = null;
     disposes.push(webServer.register({
       kind: "exact",
+      auth: "required",
       path: "/dsh-mobile-maxxing/plugin-version",
-      handler: readOnly(async (req, res) => {
-        if (!guardUpdate(req, res)) return;
+      handler: readOnly(async (req, res, peer) => {
+        if (!guardUpdate(req, res, peer)) return;
         try {
           const pkg = await readOwnManifest();
           const dsh = dshVersion();
@@ -586,10 +590,11 @@ export function apply(ctx, config) {
     }));
     disposes.push(webServer.register({
       kind: "exact",
+      auth: "required",
       path: "/dsh-mobile-maxxing/update-plugins",
-      handler: async (req, res) => {
+      handler: async (req, res, peer) => {
         if (req.method !== "POST") { methodNotAllowed(res, "POST"); return; }
-        if (!guardUpdate(req, res)) return;
+        if (!guardUpdate(req, res, peer)) return;
         const profile = updateCtx.profileContext?.name;
         if (!profile || !/^[a-zA-Z0-9._-]+$/.test(profile)) { respond(res, "POST", 503, { "content-type": "application/json" }, JSON.stringify({ error: "profile unavailable" })); return; }
         const tag = checkedRelease;
@@ -666,6 +671,7 @@ export function apply(ctx, config) {
 
 		disposes.push(webServer.register({
 			kind: "exact",
+			auth: "anonymous",
 			// Its own root-level path: `/manifest.webmanifest` stays the stock
 			// file, so a desktop browser installs the stock app instead of ours.
 			// The mobile bootstrap links this one first.
@@ -681,6 +687,7 @@ export function apply(ctx, config) {
 		if (cfg.enableServiceWorker) {
 			disposes.push(webServer.register({
 				kind: "exact",
+				auth: "anonymous",
 				path: "/sw.js",
 				handler: readOnly(async (req, res) => {
 					const source = await serviceWorkerSource();
@@ -698,6 +705,7 @@ export function apply(ctx, config) {
 		for (const [route, asset] of ASSETS) {
 			disposes.push(webServer.register({
 				kind: "exact",
+				auth: "anonymous",
 				path: route,
 				handler: readOnly(async (req, res) => {
 					try {

@@ -29,6 +29,7 @@ import { isIP } from "node:net";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { copyFor } from "../lib/copy.js";
+import { checkConnectionAuth } from "../lib/auth.js";
 import { isPublicPushAddress, securePushRequest } from "./secure-push.js";
 import {
 	SummarySettingsStore,
@@ -1211,11 +1212,11 @@ export function applyNotify(ctx, config, { transport = securePushRequest } = {})
 			res.end(JSON.stringify(value));
 		};
 		/** Refuse anyone the Web server would not have served anyway. */
-		const guard = (req, res, body) => {
-			const rejection = connection.requestRejection(req);
+		const guard = (req, res, body, peer) => {
+			const rejection = checkConnectionAuth(connection, req, peer);
 			if (rejection !== undefined) {
 				res.writeHead(rejection);
-				res.end(rejection === 401 ? "unauthorized" : "forbidden");
+				res.end(rejection === 503 ? "authentication unavailable" : rejection === 401 ? "unauthorized" : "forbidden");
 				return false;
 			}
 			// Learn the origin only from a request the Web server accepted: an
@@ -1228,17 +1229,19 @@ export function applyNotify(ctx, config, { transport = securePushRequest } = {})
 		const routes = [
 			{
 				kind: "exact",
+				auth: "required",
 				path: "/api/dsh-mobile-maxxing/push/vapid",
-				handler: (req, res) => {
-					if (!guard(req, res)) return;
+				handler: (req, res, peer) => {
+					if (!guard(req, res, undefined, peer)) return;
 					json(res, 200, { ok: true, publicKey: store.keys().publicKey, subject: store.subject(copy.subject) });
 				},
 			},
 			{
 				kind: "exact",
+				auth: "required",
 				path: "/api/dsh-mobile-maxxing/push/config",
-				handler: (req, res) => {
-					if (!guard(req, res)) return;
+				handler: (req, res, peer) => {
+					if (!guard(req, res, undefined, peer)) return;
 					// The page renders its own in-app banners, so it needs the
 					// same copy the host would have pushed.
 					json(res, 200, { ok: true, copy: { ...copy, subject: store.subject(copy.subject) } });
@@ -1246,9 +1249,10 @@ export function applyNotify(ctx, config, { transport = securePushRequest } = {})
 			},
 			{
 				kind: "exact",
+				auth: "required",
 				path: "/api/dsh-mobile-maxxing/push/subscribe",
-				handler: async (req, res) => {
-					if (!guard(req, res)) return;
+				handler: async (req, res, peer) => {
+					if (!guard(req, res, undefined, peer)) return;
 					if (req.method !== "POST") {
 						res.writeHead(405, { allow: "POST" });
 						res.end();
@@ -1280,9 +1284,10 @@ export function applyNotify(ctx, config, { transport = securePushRequest } = {})
 			},
 			{
 				kind: "exact",
+				auth: "required",
 				path: "/api/dsh-mobile-maxxing/push/unsubscribe",
-				handler: async (req, res) => {
-					if (!guard(req, res)) return;
+				handler: async (req, res, peer) => {
+					if (!guard(req, res, undefined, peer)) return;
 					if (req.method !== "POST") {
 						res.writeHead(405, { allow: "POST" });
 						res.end();
@@ -1299,9 +1304,10 @@ export function applyNotify(ctx, config, { transport = securePushRequest } = {})
 			},
 			{
 				kind: "exact",
+				auth: "required",
 				path: "/api/dsh-mobile-maxxing/push/ack",
-				handler: async (req, res) => {
-					if (!guard(req, res)) return;
+				handler: async (req, res, peer) => {
+					if (!guard(req, res, undefined, peer)) return;
 					if (req.method !== "POST") {
 						res.writeHead(405, { allow: "POST" });
 						res.end();
@@ -1320,9 +1326,10 @@ export function applyNotify(ctx, config, { transport = securePushRequest } = {})
 			},
 			{
 				kind: "exact",
+				auth: "required",
 				path: "/api/dsh-mobile-maxxing/push/mobile-send",
-				handler: async (req, res) => {
-					if (!guard(req, res)) return;
+				handler: async (req, res, peer) => {
+					if (!guard(req, res, undefined, peer)) return;
 					if (req.method !== "POST") {
 						res.writeHead(405, { allow: "POST" });
 						res.end();
@@ -1350,9 +1357,10 @@ export function applyNotify(ctx, config, { transport = securePushRequest } = {})
 			},
 			{
 				kind: "exact",
+				auth: "required",
 				path: "/api/dsh-mobile-maxxing/push/preview",
-				handler: (req, res) => {
-					if (!guard(req, res)) return;
+				handler: (req, res, peer) => {
+					if (!guard(req, res, undefined, peer)) return;
 					// Answers "what would you send?" without sending anything.
 					const url = new URL(req.url ?? "/", "http://127.0.0.1");
 					const sessionId = url.searchParams.get("sessionId") ?? "";
@@ -1380,9 +1388,10 @@ export function applyNotify(ctx, config, { transport = securePushRequest } = {})
 			},
 			{
 				kind: "exact",
+				auth: "required",
 				path: "/api/dsh-mobile-maxxing/push/summary-model",
-				handler: async (req, res) => {
-					if (!guard(req, res)) return;
+				handler: async (req, res, peer) => {
+					if (!guard(req, res, undefined, peer)) return;
 					if (req.method === "GET") {
 						const { available, providers } = await listSummaryModels(resolveLlm());
 						json(res, 200, {
@@ -1420,9 +1429,10 @@ export function applyNotify(ctx, config, { transport = securePushRequest } = {})
 			},
 			{
 				kind: "exact",
+				auth: "required",
 				path: "/api/dsh-mobile-maxxing/push/test",
-				handler: async (req, res) => {
-					if (!guard(req, res)) return;
+				handler: async (req, res, peer) => {
+					if (!guard(req, res, undefined, peer)) return;
 					if (req.method !== "POST") {
 						res.writeHead(405, { allow: "POST" });
 						res.end();

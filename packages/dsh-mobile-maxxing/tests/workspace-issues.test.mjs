@@ -891,6 +891,38 @@ test("#39 another icon menu is not decorated while the picker is closed", () => 
 	assert.equal(menu.hasAttribute("data-rdsh-workspace-menu"), false, "an unrelated icon menu was tagged as the picker");
 });
 
+test("#39 0.2.3+ native Menu search inside data-menu-popup is clamped without injecting duplicate search", () => {
+	const run = boot();
+	run.reset();
+	const row = element(run.document, "div");
+	const chip = element(run.document, "button", {
+		"aria-label": "Choose workspace",
+		"aria-haspopup": "menu",
+		"aria-expanded": "true",
+	});
+	row.append(chip, element(run.document, "div", { "data-slot": "conversation.hero.workspace" }));
+	run.document.body.append(row);
+
+	const surface = element(run.document, "div", { "data-menu-popup": "" });
+	surface.style.top = "12px";
+	surface.style.left = "12px";
+	const searchInput = element(run.document, "input", { type: "text", role: "searchbox" });
+	const innerMenu = element(run.document, "div", { role: "menu" });
+	const viewport = element(run.document, "div", { role: "presentation" });
+	for (const name of ["Alpha", "Beta"]) {
+		const item = buttonWithName(run.document, name, { role: "menuitem" });
+		item.append(element(run.document, "svg"));
+		viewport.append(item);
+	}
+	innerMenu.append(viewport);
+	surface.append(searchInput, innerMenu);
+	run.document.body.append(surface);
+
+	run.tools.decorateWorkspacePicker();
+	assert.equal(surface.querySelector("[data-rdsh-workspace-search]"), null, "must not inject duplicate search when upstream Menu provides one");
+	assert.equal(surface.getAttribute("data-rdsh-workspace-menu"), "", "outer data-menu-popup surface should carry the clamp hook");
+});
+
 // ---------------------------------------------------------------------------
 // #42 — long press copy menu
 // ---------------------------------------------------------------------------
