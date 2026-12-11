@@ -46,9 +46,9 @@ function stub(depth = 0) {
 	});
 }
 
-const ATTRIBUTE = /^\[\s*([\w-]+)\s*(?:=\s*(?:"([^"]*)"|'([^']*)'|([^\]\s]+)))?\s*\]/;
+const ATTRIBUTE = /^\[\s*([\w-]+)\s*(?:(\*)?=\s*(?:"([^"]*)"|'([^']*)'|([^\]\s]+)))?\s*\]/;
 
-/** Parse one compound selector: tag, .class and [attr=value] (no pseudo). */
+/** Parse one compound selector: tag, .class and [attr=value] / [attr*=value] (no pseudo). */
 function parseSimple(part) {
 	let rest = part.trim();
 	if (rest === "") return null;
@@ -67,7 +67,11 @@ function parseSimple(part) {
 	const attributes = [];
 	let match;
 	while ((match = rest.match(ATTRIBUTE)) !== null) {
-		attributes.push({ name: match[1].toLowerCase(), value: match[2] ?? match[3] ?? match[4] ?? null });
+		attributes.push({
+			name: match[1].toLowerCase(),
+			contains: match[2] === "*",
+			value: match[3] ?? match[4] ?? match[5] ?? null,
+		});
 		rest = rest.slice(match[0].length);
 	}
 	if (rest !== "") return null;
@@ -82,7 +86,10 @@ function matchesSimple(element, part) {
 	if (parsed.className !== null && !element.className.split(/\s+/).includes(parsed.className)) return false;
 	for (const attribute of parsed.attributes) {
 		if (!element.hasAttribute(attribute.name)) return false;
-		if (attribute.value !== null && element.getAttribute(attribute.name) !== attribute.value) return false;
+		if (attribute.value !== null) {
+			const actual = element.getAttribute(attribute.name) ?? "";
+			if (attribute.contains ? !actual.includes(attribute.value) : actual !== attribute.value) return false;
+		}
 	}
 	return true;
 }

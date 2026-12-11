@@ -905,7 +905,7 @@ test("the workspace picker reserves its search band before the first placement",
 	// armed selector (set by the opening click) and the tagged selector must
 	// describe the same box, or the first place() and the decorated panel
 	// disagree and the menu jumps.
-	const menuRule = /html\[data-rdsh-workspace-picking\] \[role="menu"\]\[data-menu-material\],\s*\[data-rdsh-workspace-menu\] \{([^}]*)\}/.exec(phone);
+	const menuRule = /html\[data-rdsh-workspace-picking\] \[role="menu"\]\[data-menu-material\]:not\(:has\(input\[role="searchbox"\], input\[type="search"\]\)\),\s*\[data-rdsh-workspace-menu=""\] \{([^}]*)\}/.exec(phone);
 	assert.ok(menuRule, "the picker menu has no pre-tag geometry rule");
 	const menuBody = menuRule[1];
 	assert.match(menuBody, /--rdsh-workspace-search-block: 44\.5px;/, "the reserved band has no single size");
@@ -915,7 +915,7 @@ test("the workspace picker reserves its search band before the first placement",
 
 	// The list cap is part of the same pre-tag contract; without it a long
 	// picker shrinks when the viewport is tagged.
-	const viewportRule = /html\[data-rdsh-workspace-picking\] \[role="menu"\]\[data-menu-material\] > div\[aria-hidden="true"\] \+ \[role="presentation"\],\s*\[data-rdsh-workspace-menu\] \[data-rdsh-workspace-viewport\] \{([^}]*)\}/.exec(phone);
+	const viewportRule = /html\[data-rdsh-workspace-picking\] \[role="menu"\]\[data-menu-material\]:not\(:has\(input\[role="searchbox"\], input\[type="search"\]\)\) > div\[aria-hidden="true"\] \+ \[role="presentation"\],\s*\[data-rdsh-workspace-menu=""\] \[data-rdsh-workspace-viewport\] \{([^}]*)\}/.exec(phone);
 	assert.ok(viewportRule, "the list viewport has no pre-tag cap");
 	assert.match(viewportRule[1], /max-height: min\(40vh, 320px\) !important;/, "the pre-tag list is not capped");
 	assert.match(viewportRule[1], /overflow-y: auto !important;/, "the pre-tag list is not the scroller");
@@ -936,8 +936,8 @@ test("the workspace picker reserves its search band before the first placement",
 	assert.match(phone, /\.rdsh-mux-workspace-empty \{[^}]*font-size: 13px;/, "the no-match row has no style");
 
 	const rules = cssRules(phone);
-	assert.ok(rules.some((entry) => entry.head.includes("[data-rdsh-workspace-menu]")), "the tagged menu geometry is missing from the mobile sheet");
-	assert.ok(rules.some((entry) => entry.head.includes("[data-rdsh-workspace-menu] [data-rdsh-workspace-viewport]")), "the tagged viewport rules are missing from the mobile sheet");
+	assert.ok(rules.some((entry) => entry.head.includes('[data-rdsh-workspace-menu=""]')), "the tagged menu geometry is missing from the mobile sheet");
+	assert.ok(rules.some((entry) => entry.head.includes('[data-rdsh-workspace-menu=""] [data-rdsh-workspace-viewport]')), "the tagged viewport rules are missing from the mobile sheet");
 	for (const head of [".rdsh-mux-workspace-search", ".rdsh-mux-workspace-empty"]) {
 		assert.ok(rules.some((entry) => entry.head === head), `${head} is missing from the mobile sheet`);
 	}

@@ -1553,7 +1553,7 @@ test("the four-row drawer survives decoration when the upstream nav exists", () 
 				created.push(node);
 				return node;
 			};
-			doc.querySelector = (selector) => (selector === "nav.hHd-Xa_panelList" ? nav : null);
+			doc.querySelector = (selector) => (selector.includes("_panelList") ? nav : null);
 			doc.querySelectorAll = (selector) => {
 				if (selector === "[data-rdsh-settings-row], .rdsh-mux-settings-row") {
 					return afterNode === null ? [] : [afterNode];
@@ -1605,7 +1605,7 @@ test("a localized Settings row is never mistaken for the account menu", () => {
 	plugins.setAttribute("aria-label", "Plugins");
 	auto.setAttribute("aria-label", "Automation tasks");
 	account.setAttribute("aria-label", "Account menu");
-	account.closest = (selector) => (selector.includes("yHnPSG_anchor") ? footer : null);
+	account.closest = (selector) => (selector.includes("_anchor") ? footer : null);
 	const settingsRow = () => createdButtons.find((button) => button.hasAttribute("data-rdsh-settings-row")) ?? null;
 	const allButtons = () => [newSession, plugins, auto, ...(settingsRow() === null ? [] : [settingsRow()]), account];
 	plugins.parentElement = nav;
@@ -1635,7 +1635,7 @@ test("a localized Settings row is never mistaken for the account menu", () => {
 				return node;
 			};
 			doc.querySelector = (selector) => {
-				if (selector === "nav.hHd-Xa_panelList") return nav;
+				if (selector.includes("_panelList")) return nav;
 				if (selector.includes('aria-label="Account menu"')) return settingsRow() ?? account;
 				return null;
 			};
@@ -1723,7 +1723,7 @@ test("re-applying the Settings row decoration never duplicates the row (#87)", (
 				}
 				return node;
 			};
-			doc.querySelector = (selector) => (selector === "nav.hHd-Xa_panelList" ? nav : null);
+			doc.querySelector = (selector) => (selector.includes("_panelList") ? nav : null);
 			doc.querySelectorAll = (selector) => {
 				if (selector === "[data-rdsh-settings-row], .rdsh-mux-settings-row") {
 					return children.filter((node) => node.hasAttribute("data-rdsh-settings-row")
@@ -4836,13 +4836,19 @@ function navMatches(node, selector) {
 		if (tag !== undefined && node.tagName !== tag.toUpperCase()) continue;
 		const classMatch = part.match(/\.([A-Za-z0-9_-]+)/);
 		if (classMatch !== null && !String(node.className).split(/\s+/).includes(classMatch[1])) continue;
-		const attributes = [...part.matchAll(/\[([A-Za-z0-9_-]+)(?:=(?:"([^"]*)"|'([^']*)'))?\]/g)];
+		const attributes = [...part.matchAll(/\[([A-Za-z0-9_-]+)(?:(\*)?=(?:"([^"]*)"|'([^']*)'))?\]/g)];
 		if (attributes.length === 0) {
 			if (tag !== undefined || classMatch !== null) return true;
 			continue;
 		}
-		if (attributes.every(([, name, doubleQuoted, singleQuoted]) => node.hasAttribute(name)
-			&& ((doubleQuoted ?? singleQuoted) === undefined || node.getAttribute(name) === (doubleQuoted ?? singleQuoted)))) return true;
+		if (attributes.every(([, name, contains, doubleQuoted, singleQuoted]) => {
+			const has = name === "class" ? String(node.className || "") !== "" || node.hasAttribute(name) : node.hasAttribute(name);
+			if (!has) return false;
+			const expected = doubleQuoted ?? singleQuoted;
+			if (expected === undefined) return true;
+			const actual = name === "class" ? (node.getAttribute(name) ?? String(node.className || "")) : (node.getAttribute(name) ?? "");
+			return contains === "*" ? actual.includes(expected) : actual === expected;
+		})) return true;
 	}
 	return false;
 }
@@ -4889,7 +4895,7 @@ function navBoot({ mode = "mobile", narrow = false, lang = undefined, labels = {
 				return node;
 			};
 			doc.querySelector = (selector) => {
-				if (selector === "nav.hHd-Xa_panelList") return nav;
+				if (selector.includes("_panelList")) return nav;
 				if (selector === "[data-rdsh-settings-row]"
 					|| selector === "[data-rdsh-settings-row], .rdsh-mux-settings-row") return nav.querySelector("[data-rdsh-settings-row]");
 				if (selector === "[data-rdsh-nav-more]") return nav.querySelector("[data-rdsh-nav-more]");

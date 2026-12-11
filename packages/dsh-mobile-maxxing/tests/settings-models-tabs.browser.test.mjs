@@ -70,12 +70,12 @@ const SHIPPED_STYLESHEET = shippedStylesheet(CLIENT);
 test("the shipped stylesheet carries the #100 tab rules", () => {
 	assert.match(
 		SHIPPED_STYLESHEET,
-		/\[class\*="zGbnIq_addModes"\] > \[role="tablist"\] \{[^}]*grid-auto-columns: minmax\(0, 1fr\)/,
+		/\[class\*="_addModes"\] > \[role="tablist"\] \{[^}]*grid-auto-columns: minmax\(0, 1fr\)/,
 		"the tab strip is no longer allowed to shrink below its labels",
 	);
 	assert.match(
 		SHIPPED_STYLESHEET,
-		/\[class\*="zGbnIq_addModes"\] > \[role="tablist"\] > \[role="tab"\] \{[^}]*white-space: normal/,
+		/\[class\*="_addModes"\] > \[role="tablist"\] > \[role="tab"\] \{[^}]*white-space: normal/,
 		"the tabs still refuse to wrap",
 	);
 });

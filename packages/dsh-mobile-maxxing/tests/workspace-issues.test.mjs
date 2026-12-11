@@ -920,7 +920,10 @@ test("#39 0.2.3+ native Menu search inside data-menu-popup is clamped without in
 
 	run.tools.decorateWorkspacePicker();
 	assert.equal(surface.querySelector("[data-rdsh-workspace-search]"), null, "must not inject duplicate search when upstream Menu provides one");
-	assert.equal(surface.getAttribute("data-rdsh-workspace-menu"), "", "outer data-menu-popup surface should carry the clamp hook");
+	assert.equal(surface.getAttribute("data-rdsh-workspace-menu"), "native", "outer data-menu-popup surface should carry native clamp hook");
+	const phoneCss = CLIENT.slice(CLIENT.indexOf("const CSS_PHONE"), CLIENT.indexOf("const CSS = CSS_DEVICE"));
+	assert.match(phoneCss, /\[data-rdsh-workspace-menu=""\] \{[^}]*padding-top: calc\(4px \+ var\(--rdsh-workspace-search-block\)\)/);
+	assert.doesNotMatch(phoneCss, /\[data-rdsh-workspace-menu\](?!=)[^}]*\{[^}]*padding-top:/, "search-band padding must not match data-rdsh-workspace-menu=\"native\"");
 });
 
 // ---------------------------------------------------------------------------

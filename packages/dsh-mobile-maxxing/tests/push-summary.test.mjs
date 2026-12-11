@@ -150,7 +150,6 @@ function makeHarness({
 	}, deps);
 	const rootScope = createScope([]);
 	const ctx = makeContextProxy({
-		sessionTitle: services.sessionTitle,
 		inject(deps, callback) {
 			return callback(createScope(Array.isArray(deps) ? deps : []));
 		},

@@ -185,3 +185,28 @@ test('extractor resolves static MemberExpression values from nested object liter
 	assert.equal(snapshot.dictionaries['fixture.member'].en['token.goal'], 'goal');
 	assert.equal(snapshot.dictionaries['fixture.member'].zh['token.goal'], '目标');
 });
+
+test('extractor handles MemberExpression bundles, non-static siblings, and rejects cyclic computed keys cleanly', async (t) => {
+	const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-extract-edge-'));
+	t.after(() => fs.rmSync(tempRoot, { recursive: true, force: true }));
+	const scopeDir = path.join(tempRoot, '@deepseek-ai');
+	const dshDir = path.join(scopeDir, 'dsh');
+	const pluginDir = path.join(scopeDir, 'dsh-fixture-edge');
+	fs.mkdirSync(dshDir, { recursive: true });
+	fs.writeFileSync(path.join(dshDir, 'package.json'), JSON.stringify({ name: '@deepseek-ai/dsh', version: '0.2.2-rc.5' }));
+	fs.mkdirSync(path.join(pluginDir, 'lib'), { recursive: true });
+	fs.writeFileSync(path.join(pluginDir, 'package.json'), JSON.stringify({ name: '@deepseek-ai/dsh-fixture-edge', version: '0.0.1' }));
+	fs.writeFileSync(path.join(pluginDir, 'lib', 'client.js'), `
+		const shared = { labels: { en: { a: 'Alpha' }, zh: { a: '甲' } }, render: () => null };
+		locale.register('fixture.lazy', { en: shared.labels.en, zh: { ...shared.labels.zh } });
+	`);
+	const snapshot = await buildSnapshot({ dshRoot: scopeDir });
+	assert.equal(snapshot.dictionaries['fixture.lazy'].en.a, 'Alpha');
+	assert.equal(snapshot.dictionaries['fixture.lazy'].zh.a, '甲');
+
+	fs.writeFileSync(path.join(pluginDir, 'lib', 'client.js'), `
+		const a = { [a]: 'x' };
+		locale.register('fixture.cycle', { en: { k: a.x }, zh: { k: 'y' } });
+	`);
+	await assert.rejects(() => buildSnapshot({ dshRoot: scopeDir }), /cyclic/);
+});

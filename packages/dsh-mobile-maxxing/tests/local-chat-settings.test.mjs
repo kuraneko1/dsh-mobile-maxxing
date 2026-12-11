@@ -459,3 +459,19 @@ test("0.2.3 grouped general settings slots bind and restore device choices", () 
 	assert.equal(up.performance.getSnapshot(), "detailed");
 	assert.equal(up.busyEnter.getSnapshot(), "queue");
 });
+
+test("0.2.3 grouped general settings still bind when legacy settings.general.item throws", () => {
+	const up = upstreamEntries();
+	const h = boot({ groupedEntries: {} });
+	h.ctx.slots.entries = (name) => {
+		if (name === "settings.general.item") throw new Error("unknown slot");
+		if (name === "settings.general.group.display.item") return [up.entries[0], up.entries[1]];
+		if (name === "settings.general.group.interaction.item") return [up.entries[2]];
+		return [];
+	};
+	h.runtime.attachLocalChat(h.ctx);
+	assert.equal(h.runtime.status().available.workDetails, true);
+	assert.equal(h.runtime.setLocalChatValue("workDetails", "compact"), true);
+	assert.equal(up.transcript.getSnapshot(), "compact");
+	h.runtime.disposeLocalChat();
+});

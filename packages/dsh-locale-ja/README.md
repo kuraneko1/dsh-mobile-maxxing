@@ -10,11 +10,11 @@ UI copy. This package is not installed or enabled by the mobile tarball, is
 not added to a profile automatically, and never writes the shared display
 language: the phone picker only projects the catalog for this device.
 
-**DSH 0.2.2-alpha.2 ships `ja` itself.** The peer range is
-`0.2.1-rc.2 || 0.2.1-rc.3 || 0.2.2-alpha.2`. When `ja` is already in the
+**DSH 0.2.2-alpha.2+ ships `ja` itself.** The peer range is
+`0.2.1-rc.2 || 0.2.1-rc.3 || 0.2.2-alpha.2 || 0.2.2-rc.1 || 0.2.2-rc.2 || 0.2.2-rc.3 || 0.2.2-rc.4 || 0.2.2-rc.5 || ^0.2.2 || 0.2.3-alpha.4 || ^0.2.3`. When `ja` is already in the
 locale catalog, the client registers nothing: a second `ja` definition or a
 second `ja` dictionary throws, and the web boot then fails as a whole. On
-0.2.2-alpha.2 the DSH translation is shown; the catalog below is used on
+0.2.2+ the DSH translation is shown; the catalog below is used on
 0.2.1-rc.2 / rc.3 only.
 
 **Current catalog (2026-10-28):** DSH 0.2.1-rc.3, **65 namespaces / 2915
@@ -124,7 +124,7 @@ locale/
   batches.json               generated batch manifest
   translation-status.json    generated complete/incomplete accounting
   namespaces/en/*.json       stage-1 English snapshot (read-only here)
-  namespaces/ja/*.json       reviewed Japanese values only (64 files, one per namespace)
+  namespaces/ja/*.json       reviewed Japanese values only (65 files, one per namespace)
 test/
   extract-upstream.test.mjs  stage-1 extraction/reproducibility tests
   stage2.test.mjs            generation, ownership, parity, complete/incomplete and merge tests
@@ -174,11 +174,11 @@ host entry. The factory returns:
 - `dictionaries`: all 65 complete `ja` dictionaries;
 - `inject`: `["locale"]`;
 - `apply(ctx)`: nothing when `ja` is already in
-  `ctx.locale.getSnapshot().locales` (DSH 0.2.2-alpha.2 defines it before the
-  locale service is provided); otherwise exactly one
-  `ctx.locale.addLanguage(language)` and 65
+  `ctx.locale.getSnapshot().locales` (DSH 0.2.2+ defines it before the
+  locale service is provided); otherwise 65
   `ctx.effect(() => ctx.locale.register(namespace, "ja", dictionary), label)`
-  calls, so every registration has an owner-owned disposer.
+  calls followed by one `ctx.effect(() => ctx.locale.addLanguage(language), ...)`
+  call (66 owner-owned disposers total).
 
 ## Batch translation workflow
 

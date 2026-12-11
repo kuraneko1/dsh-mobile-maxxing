@@ -66,6 +66,10 @@ async function invoke(route, { method = "GET", url = route.path, headers = {}, p
 test("checkConnectionAuth supports 0.2.2 requestRejection, 0.2.3+ peer, and 0.2.3+ admit()", () => {
 	assert.equal(checkConnectionAuth({ requestRejection: () => 401 }, {}), 401);
 	assert.equal(checkConnectionAuth({ requestRejection: () => undefined }, {}), undefined);
+	assert.equal(checkConnectionAuth({ requestRejection: () => 401, admit: () => ({ rejection: 403 }) }, {}, { principal: { kind: "owner" } }), undefined);
+	assert.equal(checkConnectionAuth({ admit: () => ({ rejection: 403 }) }, {}, null), 403);
+	assert.equal(checkConnectionAuth({ admit: () => ({ rejection: undefined }) }, {}), 401);
+	assert.equal(checkConnectionAuth({ admit: () => ({ peer: undefined }) }, {}), 401);
 	assert.equal(checkConnectionAuth({ admit: () => ({ rejection: 403 }) }, {}, { principal: { kind: "owner" } }), undefined);
 	assert.equal(checkConnectionAuth({ admit: () => ({ rejection: 403 }) }, {}), 403);
 	assert.equal(checkConnectionAuth({ admit: () => ({ peer: {} }) }, {}), undefined);
@@ -137,6 +141,36 @@ test("0.2.3+ routes declare anonymous auth for PWA assets and required auth for 
 			peer: { principal: { kind: "owner" } },
 		});
 		assert.equal(liveSpeedAllowed.status, 200);
+
+		const downloadDenied = await invoke(routes.get("/api/rdsh-mobile-ux/download"));
+		assert.equal(downloadDenied.status, 401);
+
+		const downloadAllowed = await invoke(routes.get("/api/rdsh-mobile-ux/download"), {
+			peer: { principal: { kind: "owner" } },
+		});
+		assert.equal(downloadAllowed.status, 404);
+
+		const updateDenied = await invoke(routes.get("/dsh-mobile-maxxing/update-plugins"));
+		assert.equal(updateDenied.status, 401);
+
+		const updateAllowedGet = await invoke(routes.get("/dsh-mobile-maxxing/update-plugins"), {
+			peer: { principal: { kind: "owner" } },
+		});
+		assert.equal(updateAllowedGet.status, 405);
+
+		const subscribeDenied = await invoke(routes.get("/api/dsh-mobile-maxxing/push/subscribe"));
+		assert.equal(subscribeDenied.status, 401);
+
+		const summaryPostDenied = await invoke(routes.get("/api/dsh-mobile-maxxing/push/summary-model"), {
+			method: "POST",
+		});
+		assert.equal(summaryPostDenied.status, 401);
+
+		const summaryPostAllowed = await invoke(routes.get("/api/dsh-mobile-maxxing/push/summary-model"), {
+			method: "POST",
+			headers: { authorization: "Bearer ok" },
+		});
+		assert.equal(summaryPostAllowed.status, 400);
 	} finally {
 		if (prevHome === undefined) delete process.env.DSH_HOME;
 		else process.env.DSH_HOME = prevHome;

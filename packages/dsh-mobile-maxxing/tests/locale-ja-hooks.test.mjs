@@ -299,6 +299,7 @@ test("#97 編集カードの見出しは en/zh/ja のどれでも一致する", 
 	assert.equal(matches("Edited 3 files"), true, "en");
 	assert.equal(matches("已编辑 3 个文件"), true, "zh");
 	assert.equal(matches("3 ファイルを編集しました"), true, "ja");
+	assert.equal(matches("3ファイルを編集しました"), true, "ja 0.2.2+");
 	assert.equal(matches("Edited 3 files and more"), false, "the whole label must match");
 });
 
@@ -307,7 +308,7 @@ test("#97 追加した PROBES は en/zh/ja の語彙を持つ", () => {
 		modelTrigger: ["Select model", "选择模型", "モデルを選択"],
 		sessionHierarchy: ["Session hierarchy", "会话层级", "セッション階層"],
 		sessionActions: ["Session actions", "的操作", "のセッション操作"],
-		editedFiles: ["Edited {count} files", "已编辑 {count} 个文件", "{count} ファイルを編集しました"],
+		editedFiles: ["Edited {count} files", "已编辑 {count} 个文件", "{count} ファイルを編集しました", "{count}ファイルを編集しました"],
 		sidebarOpen: ["Open sidebar", "打开侧边栏", "サイドバーを開く"],
 		sidebarCollapse: ["Collapse sidebar", "收起侧边栏", "サイドバーを折りたたむ"],
 		rightPanelOpen: ["Open right sidebar", "打开右侧边栏", "右サイドバーを開く"],

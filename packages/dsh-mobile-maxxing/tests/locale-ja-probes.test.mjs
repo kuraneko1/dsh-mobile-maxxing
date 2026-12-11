@@ -65,10 +65,23 @@ const CASES = [
     source: "sidebarRight:chrome.toFullscreen",
   },
   {
+    probe: "fullscreen",
+    en: "Fullscreen",
+    zh: "全屏",
+    ja: "全画面",
+    source: "0.2.2+ sidebarRight:chrome.toFullscreen",
+  },
+  {
     probe: "fullscreenExit",
     en: "Exit fullscreen",
     ja: "全画面表示を終了",
     source: "sidebarRight:chrome.exitFullscreen",
+  },
+  {
+    probe: "fullscreenExit",
+    en: "Exit fullscreen",
+    ja: "全画面を終了",
+    source: "0.2.2+ sidebarRight:chrome.exitFullscreen",
   },
   {
     probe: "activityRunning",
@@ -167,13 +180,26 @@ test("#80 the phone hide list carries the committed ja leaves", () => {
     settings["developerTools.title"],
     plugins.title,
   ];
-  assert.deepEqual([...PROBES.hideControls].sort(), [...expected].sort());
+  for (const label of expected) {
+    assert.ok(PROBES.hideControls.includes(label), `PROBES.hideControls lost ${label}`);
+  }
+  assert.ok(PROBES.hideControls.includes("ログイン"), "PROBES.hideControls must cover 0.2.2+ settings.account:signIn");
   // Every entry is the whole control label; no bare fragment can hide a
   // settings page or a chat action that merely mentions the word.
   for (const label of PROBES.hideControls) {
     assert.ok(label.length >= 4, `${label} is too broad for a hide entry`);
     assert.equal(label, label.trim());
   }
+});
+
+test("#80 probes cover DSH 0.2.2+ Japanese renderings", () => {
+  assert.ok(PROBES.editedFiles.includes("{count}ファイルを編集しました"));
+  assert.ok(PROBES.untitled.includes("新規セッション"));
+  assert.ok(PROBES.navPlugins.includes("Плагины"));
+  assert.ok(PROBES.queueEdit.includes("キュー済みメッセージを編集"));
+  assert.ok(PROBES.queueSteer.includes("キュー内のメッセージを実行中の指示に追加"));
+  assert.ok(PROBES.queueRemove.includes("キュー済みメッセージを削除"));
+  assert.equal(PROBES.fullscreen.includes("全画面を終了"), false);
 });
 
 test("#80 no probe value is empty or duplicated, and no broad ja fragment sneaks in", () => {

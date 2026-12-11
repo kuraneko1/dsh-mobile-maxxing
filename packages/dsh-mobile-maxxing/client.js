@@ -318,19 +318,21 @@ window.__ModuleLoader__.load({
     function localChatEntry(ctx, spec) {
       if (typeof ctx.slots?.entries !== "function") return { reason: "entries-missing" };
       let anyArray = false;
+      let anyFailed = false;
       for (const slotName of GENERAL_ITEM_SLOTS) {
         let entries;
         try {
           entries = ctx.slots.entries(slotName);
         } catch (error) {
-          return { reason: "entries-failed" };
+          anyFailed = true;
+          continue;
         }
         if (!Array.isArray(entries)) continue;
         anyArray = true;
         const entry = entries.find((candidate) => candidate?.options?.id === spec.entry);
         if (entry !== undefined) return { entry };
       }
-      return anyArray ? { reason: "entry-missing" } : { reason: "entries-missing" };
+      return anyArray ? { reason: "entry-missing" } : anyFailed ? { reason: "entries-failed" } : { reason: "entries-missing" };
     }
 
     /** Resolve the live store for one preference, or the reason it is absent. */
@@ -3728,11 +3730,11 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
           && child.querySelector(":scope > svg") !== null
           && child.querySelector(":scope > span") !== null)
         : []);
-      const nested = [...modal.querySelectorAll(":scope > nav + div > div:first-child")];
-      let candidates = closeIn(nested);
+      const direct = [...modal.querySelectorAll(":scope > nav + div")];
+      let candidates = closeIn(direct);
       if (candidates.length === 0) {
-        const direct = [...modal.querySelectorAll(":scope > nav + div")];
-        if (direct.length === 1) candidates = closeIn(direct);
+        const nested = [...modal.querySelectorAll(":scope > nav + div > div:first-child")];
+        candidates = closeIn(nested);
       }
       const close = candidates.length === 1 ? candidates[0] : null;
       for (const button of modal.querySelectorAll("[data-rdsh-settings-close]")) {
@@ -4336,7 +4338,7 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
         removeRightPanelHeading();
         rightPanelNode = panel;
         rightPanelWatch = new MutationObserver(syncRightPanelOpen);
-        rightPanelWatch.observe(panel, { attributes: true, attributeFilter: ["class", "style"] });
+        rightPanelWatch.observe(panel, { attributes: true, attributeFilter: ["class", "style", "data-sidebar-right-open"] });
         rightPanelIO = new IntersectionObserver(syncRightPanelOpen, { threshold: 0.25 });
         rightPanelIO.observe(panel);
       }
@@ -5152,7 +5154,7 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
      *  committed. Resetting on the click scrolls the old section first, which
      *  is the visible "flick" on iOS. */
     function observeSettingsOptions(modal) {
-      const options = modal.querySelector('[class*="VOzbGW_options"]');
+      const options = modal.querySelector('[class*="_options"]');
       if (options === null || options.hasAttribute("data-rdsh-options-observer")) return null;
       options.setAttribute("data-rdsh-options-observer", "");
       const observer = new MutationObserver(() => {
@@ -7200,6 +7202,27 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
       setTimeout(maybeOpenSettings, 300);
     }
 
+    function sidebarPanelNav() {
+      return document.querySelector('[data-slot="sidebar"] nav[class*="_panelList"]')
+        ?? document.querySelector('nav[class*="_panelList"]');
+    }
+
+    function sidebarClassBySuffix(element, suffix, fallback) {
+      const match = String(element?.className || "").split(/\s+/).find((name) => name.endsWith(suffix));
+      return match || fallback;
+    }
+
+    function sidebarNavClasses(nav) {
+      const sample = [...(nav?.querySelectorAll?.('button[class*="_panelRow"]') ?? [])]
+        .find((button) => !button.hasAttribute("data-rdsh-settings-row") && !button.hasAttribute("data-rdsh-nav-more"));
+      const rowClass = sidebarClassBySuffix(sample, "_panelRow", "hHd-Xa_panelRow");
+      const glyphClass = sidebarClassBySuffix(sample?.querySelector?.('[class*="_panelGlyph"]'), "_panelGlyph", "hHd-Xa_panelGlyph");
+      const titleElement = sample?.querySelector?.('[class*="_panelTitle"]');
+      const titleClass = sidebarClassBySuffix(titleElement, "_panelTitle", "hHd-Xa_panelTitle");
+      const wideClass = sidebarClassBySuffix(titleElement, "_wide", "hHd-Xa_wide");
+      return { rowClass, glyphClass, titleClass, wideClass };
+    }
+
     function decorateSidebarSettingsRow() {
       // #17: the replacement row belongs to the mobile drawer. Desktop keeps
       // the stock account row, and swapping it there only loses the stock menu.
@@ -7211,7 +7234,7 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
         removeSettingsRows();
         return;
       }
-      const nav = document.querySelector("nav.hHd-Xa_panelList");
+      const nav = sidebarPanelNav();
       if (nav === null) return;
       // #87: this row is a node, not a state hook. A teardown that only strips
       // `data-rdsh-settings-row` leaves the <button> in the nav and the next
@@ -7245,7 +7268,7 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
       // above) before writing the new one.
       let moreRow = null;
       if (account !== null) {
-        const candidate = account.closest('[class*="yHnPSG_anchor"]') ?? account.parentElement ?? null;
+        const candidate = account.closest('[class*="_anchor"]') ?? account.parentElement ?? null;
         // The nav itself (or an ancestor/descendant of it) is the panel list, not
         // the account row; tagging it hides panel rows.
         if (candidate !== null && candidate !== nav && !candidate.contains(nav) && !nav.contains(candidate)) moreRow = candidate;
@@ -7256,13 +7279,14 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
       if (moreRow !== null) writeOwnedAttribute(moreRow, "data-rdsh-more-row", "");
       const auto = nav.querySelector(ariaLabelSelector("button", "navAutomation", ["Automation tasks"]));
       const settingsLabel = t("mux.settingsRow");
+      const navClasses = sidebarNavClasses(nav);
       if (row === null) {
         row = document.createElement("button");
         row.type = "button";
-        row.className = "hHd-Xa_panelRow rdsh-mux-settings-row";
+        row.className = `${navClasses.rowClass} rdsh-mux-settings-row`;
         row.setAttribute("aria-label", settingsLabel);
         row.setAttribute("data-rdsh-settings-row", "");
-        row.innerHTML = `<span class="hHd-Xa_panelGlyph" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="2.1"/><path d="M6.9 1.9h2.2l.35 1.5 1.28.74 1.45-.5 1.1 1.9-1.05 1.1.1 1.48 1.05 1.1-1.1 1.9-1.45-.5-1.28.74-.35 1.5H6.9l-.35-1.5-1.28-.74-1.45.5-1.1-1.9 1.05-1.1-.1-1.48-1.05-1.1 1.1-1.9 1.45.5 1.28-.74z"/></svg></span><span class="hHd-Xa_panelTitle hHd-Xa_wide">${settingsLabel}</span>`;
+        row.innerHTML = `<span class="${navClasses.glyphClass}" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="2.1"/><path d="M6.9 1.9h2.2l.35 1.5 1.28.74 1.45-.5 1.1 1.9-1.05 1.1.1 1.48 1.05 1.1-1.1 1.9-1.45-.5-1.28.74-.35 1.5H6.9l-.35-1.5-1.28-.74-1.45.5-1.1-1.9 1.05-1.1-.1-1.48-1.05-1.1 1.1-1.9 1.45.5 1.28-.74z"/></svg></span><span class="${navClasses.titleClass} ${navClasses.wideClass}">${settingsLabel}</span>`;
         row.addEventListener("click", (event) => {
           event.preventDefault();
           event.stopPropagation();
@@ -7270,7 +7294,7 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
         });
       } else {
         if (row.getAttribute("aria-label") !== settingsLabel) row.setAttribute("aria-label", settingsLabel);
-        const title = row.querySelector?.(".hHd-Xa_panelTitle");
+        const title = row.querySelector?.('[class*="_panelTitle"]');
         if (title !== null && title !== undefined && title.textContent !== settingsLabel) title.textContent = settingsLabel;
       }
       // DSH 0.2.2-rc.3 wraps each stock panel button in an entry <div> (with
@@ -7458,7 +7482,7 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
         closeSidebarNavMore({ restore: true });
         return;
       }
-      const rows = sidebarNavRows(document.querySelector("nav.hHd-Xa_panelList"));
+      const rows = sidebarNavRows(sidebarPanelNav());
       if (rows.plugins === null || rows.automation === null || rows.settings === null) return;
       openSidebarNavMore(button, rows);
     }
@@ -7466,15 +7490,16 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
     function ensureSidebarNavMore(nav, firstRow) {
       let button = nav.querySelector("[data-rdsh-nav-more]") ?? document.querySelector("[data-rdsh-nav-more]");
       const label = t("mux.navMore");
+      const navClasses = sidebarNavClasses(nav);
       if (button === null) {
         button = document.createElement("button");
         button.type = "button";
-        button.className = "hHd-Xa_panelRow rdsh-mux-nav-more";
+        button.className = `${navClasses.rowClass} rdsh-mux-nav-more`;
         button.setAttribute("data-rdsh-nav-more", "");
         button.setAttribute("aria-label", label);
         button.setAttribute("aria-haspopup", "menu");
         button.setAttribute("aria-expanded", "false");
-        button.innerHTML = `<span class="hHd-Xa_panelGlyph" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><circle cx="3.2" cy="8" r="1.45"/><circle cx="8" cy="8" r="1.45"/><circle cx="12.8" cy="8" r="1.45"/></svg></span><span class="hHd-Xa_panelTitle hHd-Xa_wide">${label}</span>`;
+        button.innerHTML = `<span class="${navClasses.glyphClass}" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><circle cx="3.2" cy="8" r="1.45"/><circle cx="8" cy="8" r="1.45"/><circle cx="12.8" cy="8" r="1.45"/></svg></span><span class="${navClasses.titleClass} ${navClasses.wideClass}">${label}</span>`;
         button.addEventListener("click", (event) => {
           event.preventDefault();
           event.stopPropagation();
@@ -7486,7 +7511,7 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
       // language switch; only its label text moves. Write on change alone so
       // this pass does not wake the MutationObserver that scheduled it.
       if (button.getAttribute("aria-label") !== label) button.setAttribute("aria-label", label);
-      const title = button.querySelector(".hHd-Xa_panelTitle");
+      const title = button.querySelector('[class*="_panelTitle"]');
       if (title !== null && title.textContent !== label) title.textContent = label;
       const first = navChildOf(nav, firstRow);
       if (button.parentElement !== nav || button.nextElementSibling !== first) {
@@ -7570,7 +7595,7 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
         item.setAttribute("tabindex", "-1");
         item.setAttribute("data-rdsh-more-item", "");
         item.setAttribute("aria-label", labels[index]);
-        const glyph = row.querySelector(".hHd-Xa_panelGlyph svg") ?? row.querySelector("svg");
+        const glyph = row.querySelector('[class*="_panelGlyph"] svg') ?? row.querySelector("svg");
         if (glyph !== null) {
           const icon = document.createElement("span");
           icon.className = "rdsh-mux-more-icon";
@@ -7608,7 +7633,7 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
     }
 
     function decorateSidebarNavMore() {
-      const nav = navMoreLandscape() ? document.querySelector("nav.hHd-Xa_panelList") : null;
+      const nav = navMoreLandscape() ? sidebarPanelNav() : null;
       if (nav === null) {
         clearSidebarNavMore();
         return;
@@ -8092,6 +8117,9 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
       // data-rdsh-drawer so opening/closing the drawer settles viewport pin immediately.
       syncDrawerMarker(root);
       fitVisualViewportPass();
+      if (onPhone && root !== null && !root.hasAttribute("data-sidebar-collapsed") && fullscreenSurfaceShown()) {
+        closeDrawer();
+      }
       // #131: the chat's own session is what a reload restores; the composer
       // slot is not always mounted, so this pass is the reliable writer.
       if (onPhone) syncLastSession();
@@ -9307,7 +9335,7 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
       const pickerOpen = workspacePickerOpen() || workspacePickerPending;
       for (const menu of document.querySelectorAll('[role="menu"], [data-rdsh-workspace-menu]')) {
         const surface = typeof menu.closest === "function" ? (menu.closest("[data-menu-popup]") ?? menu) : menu;
-        if (surface.getAttribute("data-rdsh-workspace-menu") === "") return surface;
+        if (surface.hasAttribute("data-rdsh-workspace-menu")) return surface;
         if (!pickerOpen) continue;
         const lists = workspaceMenuLists(menu);
         if (lists.length === 0) continue;
@@ -9418,7 +9446,7 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
         ? menu.querySelector('input[role="searchbox"], input[type="search"]')
         : null;
       if (upstreamSearch !== null && upstreamSearch.closest?.("[data-rdsh-workspace-search]") === null) {
-        menu.setAttribute("data-rdsh-workspace-menu", "");
+        menu.setAttribute("data-rdsh-workspace-menu", "native");
         watchWorkspaceMenu(menu);
         workspacePickerState = { menu, native: true };
         workspacePickerPending = false;
@@ -12817,6 +12845,7 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
       const item = [...menu.querySelectorAll("[role='menuitem']")].find((entry) => settingsProbe.test(labelOf(entry)));
       if (item === undefined) return;
       settingsPendingUntil = 0;
+      if (phone()) closeDrawer();
       item.click();
     }
 
@@ -13184,6 +13213,8 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
       if (related !== null && related !== undefined) {
         const inside = root?.contains(related) === true || menu.contains(related);
         if (!inside) return;
+      } else if (!(modelSearchState !== null && modelSearchState.active && target === modelSearchState.input)) {
+        return;
       }
       event.stopPropagation();
     }
@@ -15912,11 +15943,6 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
       .map((label) => `[data-rdsh-rightpanel] [aria-label="${cssValue(label)}"]`)
       .join(", ");
 
-    /** The dock's pane-split control in every locale, scoped to the panel. */
-    const RIGHT_PANEL_SPLIT = probeValues("split", ["Split"])
-      .map((label) => `[data-rdsh-rightpanel] [aria-label="${cssValue(label)}"]`)
-      .join(", ");
-
     // Loaded only while Settings is mounted; omit this parse from chat boot.
     const CSS_SETTINGS = `
   /* Settings: full screen, stacked navigation, nothing narrowed. */
@@ -15940,27 +15966,27 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
 
   /* Tab names fade toward a scrollable edge, so the floating arrows never
      sit on top of a hard-cut label. The flags are set by positionSettingsArrows. */
-  [data-shortcut-modal="settings"] [class*="VOzbGW_navList"][data-rdsh-fade-left] {
+  [data-shortcut-modal="settings"] [class*="_navList"][data-rdsh-fade-left] {
     -webkit-mask-image: linear-gradient(to right, transparent 0, #000 64px);
     mask-image: linear-gradient(to right, transparent 0, #000 64px);
   }
-  [data-shortcut-modal="settings"] [class*="VOzbGW_navList"][data-rdsh-fade-right] {
+  [data-shortcut-modal="settings"] [class*="_navList"][data-rdsh-fade-right] {
     -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 72px), transparent 100%);
     mask-image: linear-gradient(to right, #000 calc(100% - 72px), transparent 100%);
   }
-  [data-shortcut-modal="settings"] [class*="VOzbGW_navList"][data-rdsh-fade-left][data-rdsh-fade-right] {
+  [data-shortcut-modal="settings"] [class*="_navList"][data-rdsh-fade-left][data-rdsh-fade-right] {
     -webkit-mask-image: linear-gradient(to right, transparent 0, #000 64px, #000 calc(100% - 72px), transparent 100%);
     mask-image: linear-gradient(to right, transparent 0, #000 64px, #000 calc(100% - 72px), transparent 100%);
   }
 
   /* The settings panel is fully opaque on a phone; the blurred mask was the
      source of the iOS flash on each tab repaint. */
-  [data-shortcut-modal="settings"] [class*="VOzbGW_mask"] {
+  [data-shortcut-modal="settings"] [class*="_mask"] {
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
   }
   [data-shortcut-modal="settings"],
-  [data-shortcut-modal="settings"] [class*="VOzbGW_options"] {
+  [data-shortcut-modal="settings"] [class*="_options"] {
     -webkit-transform: translateZ(0);
     transform: translateZ(0);
     -webkit-backface-visibility: hidden;
@@ -15983,15 +16009,35 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
     padding-left: env(safe-area-inset-left, 0px);
     padding-right: env(safe-area-inset-right, 0px);
   }
+  /* 0.2.2+ SettingsRoot uses a 4-child CSS Grid (navTitle, nav, header, options).
+     Force the stacked single-column layout on mobile devices even at >=768px. */
+  [data-shortcut-modal="settings"]:has(> nav + div + div) {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) auto !important;
+    grid-template-rows: auto auto minmax(0, 1fr) !important;
+    grid-template-areas:
+      'title header'
+      'nav nav'
+      'options options' !important;
+  }
+  [data-shortcut-modal="settings"]:has(> nav + div + div) > [class*="_navTitle"] {
+    padding: 18px 56px 0 12px !important;
+  }
   [data-shortcut-modal="settings"] > nav {
     width: 100%; padding: 16px 12px 0; gap: 8px;
     border-bottom: .5px solid var(--dsw-alias-border-l2, rgba(255,255,255,.12));
+  }
+  [data-shortcut-modal="settings"]:has(> nav + div + div) > nav {
+    padding: 0 12px !important;
   }
   [data-shortcut-modal="settings"] > nav > div:last-child {
     flex-direction: row; overflow-x: auto; overflow-y: hidden; gap: 6px;
     margin-top: 10px; padding-bottom: 10px;
     scrollbar-width: none;
     border-top: .5px solid var(--dsw-alias-border-l2, rgba(255,255,255,.12));
+  }
+  [data-shortcut-modal="settings"]:has(> nav + div + div) > nav > div:last-child {
+    border-top: 0; margin-top: 8px; padding-top: 4px; padding-bottom: 10px;
   }
   [data-shortcut-modal="settings"] > nav > div:last-child::-webkit-scrollbar { display: none; }
   [data-shortcut-modal="settings"] > nav > div:last-child button { flex: none; }
@@ -16002,26 +16048,28 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
      hiding" the header (and that action) comes back, which is also how the
      debug switch can be checked. A desktop has no
      data-rdsh-hide-settings, so it keeps the stock header (#17). */
-  html[data-rdsh-hide-settings] [data-shortcut-modal="settings"] > nav + div > div:first-child {
+  html[data-rdsh-hide-settings] [data-shortcut-modal="settings"]:not(:has(> nav + div + div)) > nav + div > div:first-child,
+  html[data-rdsh-hide-settings] [data-shortcut-modal="settings"]:has(> nav + div + div) > nav + div {
     height: 0 !important; min-height: 0 !important; padding: 0 !important;
     overflow: visible;
   }
-  html[data-rdsh-hide-settings] [data-shortcut-modal="settings"] [class*="VOzbGW_actions"],
-  html[data-rdsh-hide-settings] [data-shortcut-modal="settings"] > nav + div > div:first-child [class*="VOzbGW_actions"] { display: none !important; }
-  [data-shortcut-modal="settings"] > nav + div > div:last-child { padding: 0 12px 16px; }
+  html[data-rdsh-hide-settings] [data-shortcut-modal="settings"] [class*="_actions"],
+  html[data-rdsh-hide-settings] [data-shortcut-modal="settings"] > nav + div > div:first-child [class*="_actions"] { display: none !important; }
+  [data-shortcut-modal="settings"] > nav + div > div:last-child,
+  [data-shortcut-modal="settings"] > nav + div + div { padding: 0 12px 16px; }
 
   /* Settings: theme tiles side by side, never crushed. */
-  [data-shortcut-modal="settings"] [class*="_8HJdBW_group"] { align-items: stretch !important; }
-  [data-shortcut-modal="settings"] [class*="_8HJdBW_cubeRow"] {
+  [data-shortcut-modal="settings"] [class*="_group"]:has(> [class*="_cubeRow"]) { align-items: stretch !important; }
+  [data-shortcut-modal="settings"] [class*="_cubeRow"] {
     flex-direction: row !important; flex-wrap: nowrap !important;
     height: auto !important; align-items: stretch !important; gap: 8px !important;
   }
-  [data-shortcut-modal="settings"] [class*="_8HJdBW_cubeRow"] > * {
+  [data-shortcut-modal="settings"] [class*="_cubeRow"] > * {
     flex: 1 1 0 !important; width: auto !important; min-width: 0 !important;
     height: auto !important; min-height: 88px !important;
     padding: 12px 6px !important; box-sizing: border-box !important;
   }
-  [data-shortcut-modal="settings"] [class*="_8HJdBW_cubeRow"] > * > * { max-width: 100%; }
+  [data-shortcut-modal="settings"] [class*="_cubeRow"] > * > * { max-width: 100%; }
 
   /* Rows matched by the hide list are hidden by
      html[data-rdsh-hide-settings] [data-rdsh-setting-hidden] above. There is
@@ -16029,37 +16077,37 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
      groups regardless of their label, which is what #17 reported. */
 
   /* Settings: no accidental horizontal scrolling in tab panels. */
-  [data-shortcut-modal="settings"] [class*="VOzbGW_options"] {
+  [data-shortcut-modal="settings"] [class*="_options"] {
     overflow-x: hidden !important;
     scrollbar-gutter: stable;
   }
-  [data-shortcut-modal="settings"] [class*="rtSEdW_section"],
-  [data-shortcut-modal="settings"] [class*="rtSEdW_group"],
-  [data-shortcut-modal="settings"] [class*="rtSEdW_cards"],
-  [data-shortcut-modal="settings"] [class*="rtSEdW_card"],
-  [data-shortcut-modal="settings"] [class*="rtSEdW_cardFoot"] {
+  [data-shortcut-modal="settings"] [class*="_section"],
+  [data-shortcut-modal="settings"] [class*="_group"],
+  [data-shortcut-modal="settings"] [class*="_cards"],
+  [data-shortcut-modal="settings"] [class*="_card"],
+  [data-shortcut-modal="settings"] [class*="_cardFoot"] {
     min-width: 0 !important; max-width: 100% !important; box-sizing: border-box !important;
   }
-  [data-shortcut-modal="settings"] [class*="rtSEdW_cardFoot"] { flex-wrap: wrap !important; overflow: hidden; }
-  [data-shortcut-modal="settings"] [class*="rtSEdW_iconButton"] { overflow: hidden; }
+  [data-shortcut-modal="settings"] [class*="_cardFoot"] { flex-wrap: wrap !important; overflow: hidden; }
+  [data-shortcut-modal="settings"] [class*="_iconButton"] { overflow: hidden; }
 
   /* Settings > Models: shrink provider names, never collide with actions. */
-  [data-shortcut-modal="settings"] [class*="zGbnIq_rowCard"] { min-width: 0 !important; max-width: 100% !important; box-sizing: border-box !important; }
-  [data-shortcut-modal="settings"] [class*="zGbnIq_rowHead"] { min-width: 0 !important; gap: 8px !important; }
-  [data-shortcut-modal="settings"] [class*="zGbnIq_rowIdentity"] { min-width: 0 !important; overflow: hidden; }
-  [data-shortcut-modal="settings"] [class*="zGbnIq_rowName"] { min-width: 0 !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  [data-shortcut-modal="settings"] [class*="zGbnIq_rowActions"] { flex-shrink: 0; gap: 6px; }
-  [data-shortcut-modal="settings"] [class*="zGbnIq_rowActions"] button { padding-left: 10px !important; padding-right: 10px !important; }
+  [data-shortcut-modal="settings"] [class*="_rowCard"] { min-width: 0 !important; max-width: 100% !important; box-sizing: border-box !important; }
+  [data-shortcut-modal="settings"] [class*="_rowHead"] { min-width: 0 !important; gap: 8px !important; }
+  [data-shortcut-modal="settings"] [class*="_rowIdentity"] { min-width: 0 !important; overflow: hidden; }
+  [data-shortcut-modal="settings"] [class*="_rowName"] { min-width: 0 !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  [data-shortcut-modal="settings"] [class*="_rowActions"] { flex-shrink: 0; gap: 6px; }
+  [data-shortcut-modal="settings"] [class*="_rowActions"] button { padding-left: 10px !important; padding-right: 10px !important; }
   /* Settings > Models: the two-step "Add provider" tabs wrap instead of
      running off the card. The primitive tab is nowrap and the panel has no
      scroller of its own (overflow-x is hidden above), so a long ja label
      overflowed the card with no way to reach it (#100). */
-  [data-shortcut-modal="settings"] [class*="zGbnIq_addModes"] { min-width: 0; max-width: 100%; }
-  [data-shortcut-modal="settings"] [class*="zGbnIq_addModes"] > [role="tablist"] {
+  [data-shortcut-modal="settings"] [class*="_addModes"] { min-width: 0; max-width: 100%; }
+  [data-shortcut-modal="settings"] [class*="_addModes"] > [role="tablist"] {
     max-width: 100% !important;
     grid-auto-columns: minmax(0, 1fr) !important; box-sizing: border-box;
   }
-  [data-shortcut-modal="settings"] [class*="zGbnIq_addModes"] > [role="tablist"] > [role="tab"] {
+  [data-shortcut-modal="settings"] [class*="_addModes"] > [role="tablist"] > [role="tab"] {
     white-space: normal !important; height: auto !important; min-height: 28px; padding: 4px 10px !important;
   }
 
@@ -16781,9 +16829,10 @@ html[data-rdsh-anim="none"] [data-rdsh-running] [data-rdsh-session-title]::after
     width: calc(280px + env(safe-area-inset-left, 0px) + env(safe-area-inset-right, 0px)) !important;
     max-width: calc(86vw + env(safe-area-inset-left, 0px) + env(safe-area-inset-right, 0px));
     height: 100dvh !important; min-height: 100dvh;
-    z-index: 50; overflow: hidden;
+    z-index: 65; overflow: hidden;
+    visibility: hidden;
     transform: translateX(-104%);
-    transition: transform var(--rdsh-slide-ms) var(--rdsh-slide-ease), box-shadow var(--rdsh-slide-ms) var(--rdsh-slide-ease);
+    transition: transform var(--rdsh-slide-ms) var(--rdsh-slide-ease), box-shadow var(--rdsh-slide-ms) var(--rdsh-slide-ease), visibility 0s linear var(--rdsh-slide-ms);
     will-change: transform; background: var(--dsw-alias-bg-base, #1b1b1d);
   }
   /* rc.3 clips the inner list while its shared scrollport can scroll.
@@ -16798,10 +16847,12 @@ html[data-rdsh-anim="none"] [data-rdsh-running] [data-rdsh-session-title]::after
      screen. With that fixed the shadow is safe, and the dimmed backdrop keeps
      it from being the only separation. */
   html[data-rdsh-drawer="open"] [data-rdsh-sidebar] {
+    visibility: visible;
     transform: translateX(0);
+    transition: transform var(--rdsh-slide-ms) var(--rdsh-slide-ease), box-shadow var(--rdsh-slide-ms) var(--rdsh-slide-ease);
     box-shadow: 24px 0 56px rgba(0,0,0,.5);
   }
-  html[data-rdsh-drawer="open"] .rdsh-mux-backdrop { display: block; opacity: 1; pointer-events: auto; }
+  html[data-rdsh-drawer="open"] .rdsh-mux-backdrop { display: block; opacity: 1; pointer-events: auto; z-index: 62; }
   .rdsh-mux-fab { display: flex; }
 
   /* #143: one page of session rows. The tag is written by
@@ -17054,14 +17105,15 @@ html[data-rdsh-anim="none"] [data-rdsh-running] [data-rdsh-session-title]::after
 
   /* Composer input dock (Todo, Goal, other pre-composer panels): 16px gutters. */
   [data-testid="todo-panel"],
-  [class*="nLMEza_dock"],
+  [data-goal-bar],
   [data-slot="conversation.input.dock"] > * {
     width: calc(100% - 32px) !important;
     max-width: calc(100% - 32px) !important;
     margin-left: auto !important;
     margin-right: auto !important;
   }
-  [class*="nLMEza_bar"] { max-width: 100% !important; }
+  [data-goal-bar] [class*="_bar"],
+  [data-slot="conversation.input.dock"] [class*="_bar"] { max-width: 100% !important; }
 
   [data-rdsh-session][data-rdsh-row-menu] [class*="_rowActions"] { display: flex !important; }
 
@@ -17337,15 +17389,15 @@ html[data-rdsh-anim="none"] [data-rdsh-running] [data-rdsh-session-title]::after
      inserting it adds neither height nor width to the menu the first place()
      measured. One custom property is the single source of truth for that
      band: the menu's padding and the row's height both use it. */
-  html[data-rdsh-workspace-picking] [role="menu"][data-menu-material],
-  [data-rdsh-workspace-menu] {
+  html[data-rdsh-workspace-picking] [role="menu"][data-menu-material]:not(:has(input[role="searchbox"], input[type="search"])),
+  [data-rdsh-workspace-menu=""] {
     --rdsh-workspace-search-block: 44.5px;
     padding-top: calc(4px + var(--rdsh-workspace-search-block)) !important;
     max-height: min(70vh, 520px) !important;
     overflow: hidden !important;
   }
-  html[data-rdsh-workspace-picking] [role="menu"][data-menu-material] > div[aria-hidden="true"] + [role="presentation"],
-  [data-rdsh-workspace-menu] [data-rdsh-workspace-viewport] {
+  html[data-rdsh-workspace-picking] [role="menu"][data-menu-material]:not(:has(input[role="searchbox"], input[type="search"])) > div[aria-hidden="true"] + [role="presentation"],
+  [data-rdsh-workspace-menu=""] [data-rdsh-workspace-viewport] {
     max-height: min(40vh, 320px) !important;
     overflow-y: auto !important;
     overscroll-behavior: contain;

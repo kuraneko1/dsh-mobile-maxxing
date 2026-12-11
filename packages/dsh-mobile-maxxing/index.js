@@ -593,8 +593,8 @@ export function apply(ctx, config) {
       auth: "required",
       path: "/dsh-mobile-maxxing/update-plugins",
       handler: async (req, res, peer) => {
-        if (req.method !== "POST") { methodNotAllowed(res, "POST"); return; }
         if (!guardUpdate(req, res, peer)) return;
+        if (req.method !== "POST") { methodNotAllowed(res, "POST"); return; }
         const profile = updateCtx.profileContext?.name;
         if (!profile || !/^[a-zA-Z0-9._-]+$/.test(profile)) { respond(res, "POST", 503, { "content-type": "application/json" }, JSON.stringify({ error: "profile unavailable" })); return; }
         const tag = checkedRelease;

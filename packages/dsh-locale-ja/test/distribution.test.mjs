@@ -56,7 +56,7 @@ test('the package is a separate, private web client with its own exports', () =>
 	assert.ok(manifest.files.includes('cordis.patch.yml'));
 	assert.deepEqual(manifest.dsh?.client?.inject, ['@deepseek-ai/dsh-client-locale']);
 	assert.equal(manifest.peerDependencies?.['@deepseek-ai/dsh-client-locale'], meta.clientLocalePeer);
-	assert.equal(meta.clientLocalePeer, '0.2.1-rc.2 || 0.2.1-rc.3 || 0.2.2-alpha.2 || 0.2.2-rc.1 || 0.2.2-rc.3 || 0.2.2-rc.4 || 0.2.2-rc.5 || 0.2.3-alpha.4', 'both distribution channels must advertise the same peer range');
+	assert.equal(meta.clientLocalePeer, '0.2.1-rc.2 || 0.2.1-rc.3 || 0.2.2-alpha.2 || 0.2.2-rc.1 || 0.2.2-rc.2 || 0.2.2-rc.3 || 0.2.2-rc.4 || 0.2.2-rc.5 || ^0.2.2 || 0.2.3-alpha.4 || ^0.2.3', 'both distribution channels must advertise the same peer range');
 	assert.equal(manifest.exports?.['.'], './index.js');
 	assert.equal(manifest.exports?.['./client'], './client.js');
 	for (const target of Object.values(manifest.exports)) {
@@ -237,6 +237,30 @@ test('the installed client is the single ja owner and coexists/disposes cleanly'
 	assert.equal(registered.size, 66 + 1);
 	for (const dispose of disposers) dispose();
 	assert.deepEqual([...registered.keys()], ['foreign.namespace'], 'a repeated dispose removed a foreign registration');
+
+	// DSH 0.2.2+ already defines ja: packed client.apply() yields with 0 registrations.
+	const yieldedDisposers = [];
+	const yieldedRegistrations = [];
+	client.apply({
+		effect(fn) {
+			const d = fn();
+			yieldedDisposers.push(d);
+			return d;
+		},
+		locale: {
+			getSnapshot() {
+				return { locales: [{ id: 'zh' }, { id: 'en' }, { id: 'ja' }] };
+			},
+			addLanguage(input) {
+				yieldedRegistrations.push(['addLanguage', input]);
+			},
+			register(ns) {
+				yieldedRegistrations.push(['register', ns]);
+			},
+		},
+	});
+	assert.deepEqual(yieldedRegistrations, []);
+	assert.deepEqual(yieldedDisposers, []);
 });
 
 test('pack-all publishes the locale only for the complete 65/2915 zero-fallback status', () => {
@@ -351,7 +375,7 @@ syncBuiltinESMExports();`);
 
 test('packed locale accepts every advertised peer under strict resolution', (t) => {
 	const { file } = pack(t);
-	for (const version of ['0.2.1-rc.2', '0.2.1-rc.3', '0.2.2-alpha.2', '0.2.2-rc.1', '0.2.2-rc.3', '0.2.2-rc.4', '0.2.2-rc.5', '0.2.3-alpha.4']) {
+	for (const version of ['0.2.1-rc.2', '0.2.1-rc.3', '0.2.2-alpha.2', '0.2.2-rc.1', '0.2.2-rc.2', '0.2.2-rc.3', '0.2.2-rc.4', '0.2.2-rc.5', '0.2.2', '0.2.3-alpha.4', '0.2.3']) {
 		const dir = temporaryDirectory(t);
 		const peer = path.join(dir, 'peer');
 		fs.mkdirSync(peer);

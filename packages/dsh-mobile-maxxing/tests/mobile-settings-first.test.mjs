@@ -115,3 +115,30 @@ test("0.2.2+ flat grid SettingsRoot header tags the direct close button", () => 
   assert(!f.action.hasAttribute("data-rdsh-settings-close"));
   assert(!f.contentButton.hasAttribute("data-rdsh-settings-close"));
 });
+
+test("0.2.2+ settings.action button with svg+span does not steal data-rdsh-settings-close", () => {
+  const f = fixture("General", "Models");
+  const actionButton = f.action;
+  actionButton.querySelector = () => ({});
+  const actionsDiv = { tagName: "DIV", children: [actionButton] };
+  const directHeader = { children: [actionsDiv, f.close] };
+  f.modal.headers = [actionsDiv];
+  f.modal.directHeaders = [directHeader];
+  f.run();
+  assert(f.close.hasAttribute("data-rdsh-settings-close"));
+  assert(!actionButton.hasAttribute("data-rdsh-settings-close"));
+});
+
+test("CSS_SETTINGS stacks 0.2.2+ 4-child grid SettingsRoot and collapses its header", () => {
+  const cssSettings = source.match(/const CSS_SETTINGS = `([\s\S]*?)`;\n/)[1];
+  assert.match(cssSettings, /\[data-shortcut-modal="settings"\]:has\(> nav \+ div \+ div\) \{[^}]*display:\s*grid !important;/);
+  assert.match(cssSettings, /\[data-shortcut-modal="settings"\]:has\(> nav \+ div \+ div\) > nav \+ div \{/);
+  assert.match(cssSettings, /\[data-shortcut-modal="settings"\] > nav \+ div \+ div \{ padding: 0 12px 16px; \}/);
+});
+
+test("opening Settings closes upstream AppFrame drawer so main app does not stay inert", () => {
+  const maybeOpen = source.match(/    function maybeOpenSettings\(\) \{[\s\S]*?\n    \}/)[0];
+  assert.match(maybeOpen, /if \(phone\(\)\) closeDrawer\(\);/);
+  const decorateFastFn = source.match(/    function decorateFast\(\) \{[\s\S]*?\n    \}/)[0];
+  assert.match(decorateFastFn, /fullscreenSurfaceShown\(\)\) \{\s*closeDrawer\(\);/);
+});

@@ -120,11 +120,13 @@ function mount(webServer) {
 	const disposes = [
 		webServer.register({
 			kind: 'exact',
+			auth: 'anonymous',
 			path: `${MARKDOWN_FIX_PATH}/${chunks.vendorAsset}`,
 			handler: respondJs(patchedVendor),
 		}),
 		webServer.register({
 			kind: 'exact',
+			auth: 'anonymous',
 			path: `${MARKDOWN_FIX_PATH}/${chunks.indexAsset}`,
 			handler: respondJs(patchedIndex),
 		}),

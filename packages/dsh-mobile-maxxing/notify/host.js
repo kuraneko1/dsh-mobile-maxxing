@@ -751,7 +751,8 @@ export class PushStore {
  */
 export function sessionNameOf(ctx, session) {
 	try {
-		const title = ctx.sessionTitle?.get(session)?.title;
+		const titleService = typeof ctx?.get === "function" ? ctx.get("sessionTitle") : ctx?.sessionTitle;
+		const title = titleService?.get(session)?.title;
 		if (typeof title === "string" && title.trim() !== "") return title.trim();
 	} catch {
 		/* the title plugin is optional */
@@ -1365,7 +1366,7 @@ export function applyNotify(ctx, config, { transport = securePushRequest } = {})
 					const url = new URL(req.url ?? "/", "http://127.0.0.1");
 					const sessionId = url.searchParams.get("sessionId") ?? "";
 					const previewStrings = copyFor(copy.lang);
-					const agents = ctx.get("agents");
+					const agents = ctx.get?.("agents");
 					const session = sessionId === "" ? undefined : agents?.get(sessionId)?.session;
 					const name = session === undefined ? "" : sessionNameOf(ctx, session);
 					json(res, 200, {

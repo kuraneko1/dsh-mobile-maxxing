@@ -789,6 +789,7 @@ export const PROBES = {
 		"その他の操作",
 		"フィードバック",
 		"サインイン",
+		"ログイン",
 		"キーボードショートカット",
 		"コーディングビューを表示",
 		"組み込みプラグイン",
@@ -796,7 +797,7 @@ export const PROBES = {
 	/** Sidebar rows folded into the landscape More menu. */
 	// Every language the shell ships, so the injected Settings row lands after
 	// the same row everywhere (#145): a missing anchor pushed it to the end.
-	navPlugins: ["Plugins", "插件", "プラグイン", "Complementos", "Plug-ins", "Erweiterungen", "Расширения"],
+	navPlugins: ["Plugins", "插件", "プラグイン", "Complementos", "Plug-ins", "Erweiterungen", "Расширения", "Плагины"],
 	navAutomation: ["Automation tasks", "自动化任务", "自動化タスク", "Tareas de automatización", "Tâches d'automatisation", "Automatisierungsaufgaben", "Задачи автоматизации", "Tarefas de automação"],
 	/** The Automation-tasks detail's close control: the only way back to the list
 	 *  once upstream hides the list on a phone. */
@@ -812,7 +813,9 @@ export const PROBES = {
 	/** The context chip: "40% context". */
 	context: ["context", "コンテキスト"],
 	/** A running activity chip: "3 background jobs running" / "3 subagents running".
-	 *  The ja wording puts the counter before the noun ("3 件の…が実行中"). */
+	 *  dsh-locale-ja puts the counter before the noun ("3 件の…が実行中"), while
+	 *  DSH 0.2.2+ renders "実行中のサブエージェント{count}件" (covered by
+	 *  activityChipCountLast + activityChipCounter). */
 	activityRunning: ["running", "运行中", "正在运行", "実行中"],
 	/** Count-first count chips: en, zh and the ja running/job forms attach the
 	 *  counter to the number ("3件のバックグラウンドジョブ"). */
@@ -831,11 +834,11 @@ export const PROBES = {
 	 *  dsh-locale-ja says "新しいセッションを作成". */
 	newSession: ["new session", "新建会话", "中新建会话", "新しいセッション", "新規セッション"],
 	/** Labels of a session that has no name yet. */
-	untitled: ["new session", "new chat", "untitled", "新しいセッション", "新しいチャット", "無題", "未命名", "新会话"],
+	untitled: ["new session", "new chat", "untitled", "新しいセッション", "新規セッション", "新しいチャット", "無題", "未命名", "新会话"],
 	/** The right panel's "make this pane fullscreen" control. */
-	fullscreen: ["Enter fullscreen", "Fullscreen", "全屏", "全画面表示"],
+	fullscreen: ["Enter fullscreen", "Fullscreen", "全屏", "全画面表示", "全画面"],
 	/** The same panel's "leave fullscreen" control, which a phone hides. */
-	fullscreenExit: ["Exit fullscreen", "全画面表示を終了"],
+	fullscreenExit: ["Exit fullscreen", "全画面表示を終了", "全画面を終了"],
 	/** The dock's pane-split control, which a phone hides at every width. */
 	split: ["Split", "分割"],
 	/** The composer's model trigger. The label carries the current model and
@@ -847,7 +850,7 @@ export const PROBES = {
 	 *  session name ("{name} のセッション操作"). */
 	sessionActions: ["Session actions", "的操作", "のセッション操作"],
 	/** The edit summary card's headline, with {count} as the file count. */
-	editedFiles: ["Edited {count} files", "已编辑 {count} 个文件", "{count} ファイルを編集しました"],
+	editedFiles: ["Edited {count} files", "已编辑 {count} 个文件", "{count} ファイルを編集しました", "{count}ファイルを編集しました"],
 	/** The left drawer's toggle, in both states. */
 	sidebarOpen: ["Open sidebar", "打开侧边栏", "サイドバーを開く"],
 	sidebarCollapse: ["Collapse sidebar", "收起侧边栏", "サイドバーを折りたたむ"],
@@ -858,9 +861,9 @@ export const PROBES = {
 	 *  mounted session surface, so the phone answers the tap itself. */
 	newRightTab: ["New tab", "新标签页", "新しいタブ"],
 	/** Action buttons inside each queued-message row. */
-	queueEdit: ["Edit queued message", "キューのメッセージを編集"],
-	queueSteer: ["Steer queued message", "キューのメッセージを操作指示として送信"],
-	queueRemove: ["Remove queued message", "キューのメッセージを削除"],
+	queueEdit: ["Edit queued message", "キューのメッセージを編集", "キュー済みメッセージを編集"],
+	queueSteer: ["Steer queued message", "キューのメッセージを操作指示として送信", "キュー内のメッセージを実行中の指示に追加"],
+	queueRemove: ["Remove queued message", "キューのメッセージを削除", "キュー済みメッセージを削除"],
 };
 
 /** Keys the service worker needs, picked out of {@link COPY}. */
