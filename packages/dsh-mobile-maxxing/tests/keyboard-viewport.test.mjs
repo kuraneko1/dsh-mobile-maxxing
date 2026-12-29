@@ -71,10 +71,13 @@ test("a dialog keeps its own keyboard and scroll geometry", () => {
 test("only a landscape phone compacts the conversation header without overlapping its drawer button", () => {
 	const landscape = CLIENT.slice(CLIENT.indexOf("  @media (orientation: landscape) and (max-height: 500px)"), CLIENT.indexOf("  @media (orientation: portrait)"));
 	assert.ok(landscape.startsWith("  @media (orientation: landscape) and (max-height: 500px)"), "tablets keep the full upstream header");
-	assert.match(landscape, /header\[data-window-drag\]:has\(\[data-conversation-header-leading\]\) \{ height: 0 !important;/);
-	assert.match(landscape, /header\[data-window-drag\]:has\(\[data-conversation-header-leading\]\) \[class\*="_titleRow"\] \{ display: none !important; \}/);
-	assert.match(landscape, /header\[data-window-drag\]:has\(\[data-conversation-header-leading\]\) \[class\*="_headerCorner"\] \{[\s\S]*?position: fixed !important;/);
-	assert.match(landscape, /\[class\*="_tabs"\]:has\(> \[data-conversation-tabs\]\) \{\s*box-sizing: border-box; padding-left: 64px !important;/);
+	// #157: with the keyboard open the visual viewport also becomes wider than
+	// tall (428x420), so the compact rule must not collapse the header then.
+	assert.equal(landscape.match(/html:not\(\[data-rdsh-keyboard\]\) header\[data-window-drag\]:has\(\[data-conversation-header-leading\]\)/g)?.length, 4, "every compact-header rule is keyboard-scoped");
+	assert.match(landscape, /html:not\(\[data-rdsh-keyboard\]\) header\[data-window-drag\]:has\(\[data-conversation-header-leading\]\) \{ height: 0 !important;/);
+	assert.match(landscape, /html:not\(\[data-rdsh-keyboard\]\) header\[data-window-drag\]:has\(\[data-conversation-header-leading\]\) \[class\*="_titleRow"\] \{ display: none !important; \}/);
+	assert.match(landscape, /html:not\(\[data-rdsh-keyboard\]\) header\[data-window-drag\]:has\(\[data-conversation-header-leading\]\) \[class\*="_headerCorner"\] \{[\s\S]*?position: fixed !important;/);
+	assert.match(landscape, /html:not\(\[data-rdsh-keyboard\]\) header\[data-window-drag\]:has\(\[data-conversation-header-leading\]\) \[class\*="_tabs"\]:has\(> \[data-conversation-tabs\]\) \{\s*box-sizing: border-box; padding-left: 64px !important;/);
 	assert.doesNotMatch(landscape, /^    \[data-window-drag\]/m, "the right panel's dock strip must not be selected");
 });
 

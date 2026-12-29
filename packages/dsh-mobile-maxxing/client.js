@@ -5031,8 +5031,14 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
     // dock() moves a pane's existing tabs; never close or stop their resources.
     function dockLegacyFloatingTabs() {
       if (!phone()) return;
-      const sidebar = optionalService("sidebarRight");
-      if (typeof sidebar?.dock !== "function") return;
+      let sidebar = null;
+      try {
+        sidebar = optionalService("sidebarRight");
+        if (typeof sidebar?.dock !== "function") return;
+      } catch (error) {
+        /* optional service unavailable in this DSH release */
+        return;
+      }
       const current = shownSessionId();
       if (!current) return;
       for (const pane of document.querySelectorAll("[data-dockkit-float]")) {
@@ -6602,12 +6608,24 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
     /** Follow the projections the header chips mirror: Session list, jobs, status. */
     function watchActivitySources() {
       if (!phone()) return;
-      const sessions = sessionsService();
-      watchActivitySource("list", sessions?.list ?? null);
-      const jobs = optionalService("jobs");
-      watchActivitySource("jobs", jobs?.state ?? null);
-      const uiSession = optionalService("uiSession");
-      watchActivitySource("status", uiSession?.sessionStatus ?? null);
+      try {
+        const sessions = sessionsService();
+        watchActivitySource("list", sessions?.list ?? null);
+      } catch (error) {
+        /* optional service unavailable in this DSH release */
+      }
+      try {
+        const jobs = optionalService("jobs");
+        watchActivitySource("jobs", jobs?.state ?? null);
+      } catch (error) {
+        /* jobs.state is an injected member in newer DSH releases */
+      }
+      try {
+        const uiSession = optionalService("uiSession");
+        watchActivitySource("status", uiSession?.sessionStatus ?? null);
+      } catch (error) {
+        /* uiSession.sessionStatus is an injected service in newer DSH releases */
+      }
     }
 
     function stopActivityPoll() {
@@ -16733,21 +16751,25 @@ html[data-rdsh-anim="none"] [data-rdsh-running] [data-rdsh-session-title]::after
      rotation. Stack its two hosts in portrait without changing the saved layout. */
   /* A landscape phone needs the compact header; a tablet keeps upstream's
      full title and controls. Height distinguishes them even when a phone's
-     landscape width crosses the tablet layout's 768px breakpoint. */
+     landscape width crosses the tablet layout's 768px breakpoint.
+     A portrait phone with the keyboard open also matches this query (the
+     visual viewport becomes wider than tall), so the collapse only applies
+     while the keyboard is down; otherwise the header must stay painted and
+     the transcript must not slide underneath it (#157). */
   @media (orientation: landscape) and (max-height: 500px) {
     /* Only the conversation's own header collapses. Dockkit reuses
        data-window-drag on the right panel's tab strip; that strip must stay
        visible and keep its height. */
-    header[data-window-drag]:has([data-conversation-header-leading]) { height: 0 !important; min-height: 0 !important; padding: 0 !important; border: 0 !important; }
-    header[data-window-drag]:has([data-conversation-header-leading]) [class*="_titleRow"] { display: none !important; }
-    header[data-window-drag]:has([data-conversation-header-leading]) [class*="_headerCorner"] {
+    html:not([data-rdsh-keyboard]) header[data-window-drag]:has([data-conversation-header-leading]) { height: 0 !important; min-height: 0 !important; padding: 0 !important; border: 0 !important; }
+    html:not([data-rdsh-keyboard]) header[data-window-drag]:has([data-conversation-header-leading]) [class*="_titleRow"] { display: none !important; }
+    html:not([data-rdsh-keyboard]) header[data-window-drag]:has([data-conversation-header-leading]) [class*="_headerCorner"] {
       position: fixed !important; z-index: 70 !important; display: flex !important;
       width: 28px; height: 28px;
       top: var(--rdsh-safe-top, 0px) !important; right: var(--rdsh-safe-right, 0px) !important;
     }
     /* The floating drawer button occupies the first 40px at the same top
        inset. Move the whole tab row, including its overflow button, after it. */
-    header[data-window-drag]:has([data-conversation-header-leading]) [class*="_tabs"]:has(> [data-conversation-tabs]) {
+    html:not([data-rdsh-keyboard]) header[data-window-drag]:has([data-conversation-header-leading]) [class*="_tabs"]:has(> [data-conversation-tabs]) {
       box-sizing: border-box; padding-left: 64px !important;
     }
   }
