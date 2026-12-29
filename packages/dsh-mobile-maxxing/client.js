@@ -17788,6 +17788,15 @@ html[data-rdsh-safe-right] #root { box-sizing: border-box; padding-right: env(sa
 /* iOS 26 standalone native gap: the home indicator is in the unpainted strip
    below the web view, so an inner bottom safe-area pad only widens the blank. */
 html[data-rdsh-native-gap][data-rdsh-safe-bottom] #root { padding-bottom: 0 !important; }
+/* The bottom safe area belongs to the DSH AppFrame, not #root. Padding #root
+   reserves a transparent strip below the frame, so the native drawer and its
+   mask stop short of the screen edge. Keep the #root fallback until the frame
+   is tagged, then let the frame paint through the strip and give the drawer
+   its own bottom padding. The keyboard already ends the web view above the
+   home indicator, and a dock owns its own 27px strip. */
+html[data-rdsh-safe-bottom]:has([data-rdsh-frame]) #root { padding-bottom: 0 !important; }
+html[data-rdsh-safe-bottom]:not([data-rdsh-keyboard]):not([data-rdsh-has-dock]) [data-rdsh-frame] { padding-bottom: env(safe-area-inset-bottom, 0px) !important; }
+html[data-rdsh-safe-bottom]:not([data-rdsh-keyboard]) [data-rdsh-frame] [class*="sidebarCol"] { padding-bottom: env(safe-area-inset-bottom, 0px) !important; }
 
 /* #35: the kebab and its menu. The kebab is only ever created inside the
    phone query by decoratePreviewTools; the wide desktop has no node. */

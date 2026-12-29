@@ -136,6 +136,29 @@ test("the root pads the in-flow content on every side", () => {
 	assert.match(ruleBody(phone, "html[data-rdsh-safe-top] #root"), /padding-top: env\(safe-area-inset-top, 0px\)/);
 });
 
+test("the bottom inset is paid by the AppFrame and its drawer, not by #root", () => {
+	const phone = cssTemplate("CSS_PHONE");
+	// Before the frame is tagged the root fallback still protects the content.
+	assert.match(
+		ruleBody(phone, "html[data-rdsh-safe-bottom] #root"),
+		/padding-bottom: env\(safe-area-inset-bottom, 0px\)/,
+	);
+	// Once tagged, #root must not reserve a transparent strip below the frame;
+	// otherwise the native drawer and its mask stop short of the home indicator.
+	assert.match(
+		ruleBody(phone, "html[data-rdsh-safe-bottom]:has([data-rdsh-frame]) #root"),
+		/padding-bottom: 0 !important;/,
+	);
+	assert.match(
+		ruleBody(phone, "html[data-rdsh-safe-bottom]:not([data-rdsh-keyboard]):not([data-rdsh-has-dock]) [data-rdsh-frame]"),
+		/padding-bottom: env\(safe-area-inset-bottom, 0px\) !important/,
+	);
+	assert.match(
+		ruleBody(phone, "html[data-rdsh-safe-bottom]:not([data-rdsh-keyboard]) [data-rdsh-frame] [class*=\"sidebarCol\"]"),
+		/padding-bottom: env\(safe-area-inset-bottom, 0px\) !important/,
+	);
+});
+
 test("iOS 27: only a standalone WebKit app gets the fixed, unpainted top-edge box", () => {
 	const shell = cssTemplate("CSS");
 	// Everywhere else the node is inert: a Safari tab would turn its toolbar
