@@ -67,9 +67,9 @@ window.__ModuleLoader__.load({
      */
     function currentLang() {
       // A device-local display language wins. If the selected DSH locale has
-      // no copy pack in this package (for example zh), render English rather
-      // than inventing a partial translation; the DSH UI itself still follows
-      // the selected locale.
+      // no copy pack in this package, render English rather than inventing a
+      // partial translation; the DSH UI itself still follows the selected
+      // locale.
       const local = knownLang(localDisplayLanguage);
       if (local !== "") return local;
       if (localDisplayLanguage !== "") return "en";
