@@ -13418,6 +13418,27 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
       document.querySelector(".rdsh-frame-backdrop")?.remove();
     }
 
+    /** Snapshot an anchor's viewport rect while its menu is still mounted. */
+    function frameAnchorRect(value) {
+      if (value === null || value === undefined) return null;
+      if (typeof value.getBoundingClientRect === "function") {
+        const rect = value.getBoundingClientRect();
+        return {
+          left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom,
+          width: rect.width, height: rect.height,
+        };
+      }
+      if (Number.isFinite(value.left) && Number.isFinite(value.top)
+        && Number.isFinite(value.right) && Number.isFinite(value.bottom)) {
+        return {
+          left: value.left, top: value.top, right: value.right, bottom: value.bottom,
+          width: Number.isFinite(value.width) ? value.width : value.right - value.left,
+          height: Number.isFinite(value.height) ? value.height : value.bottom - value.top,
+        };
+      }
+      return null;
+    }
+
     // ---------------------------------------------------------------------
     // Folder colour frame: this shell has no workspace-menu slot, so the one
     // portal opened by a folder's "..." button is claimed structurally
@@ -13511,7 +13532,10 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
       const state = { menu, button, key, host, root, id };
       folderMenu = state;
       const onSelect = (event) => {
-        const anchorRect = event?.currentTarget?.getBoundingClientRect?.() ?? button.getBoundingClientRect();
+        const current = event?.currentTarget;
+        const anchorRect = frameAnchorRect(
+          current instanceof Element && current.getBoundingClientRect().width > 0 ? current : button,
+        );
         clearFolderMenu();
         // The native Menu closes on the document Escape it already listens for.
         try {
@@ -13594,9 +13618,33 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
       const rect = pop.getBoundingClientRect();
       const width = rect.width;
       const height = rect.height;
-      const anchorRect = anchor instanceof Element ? anchor.getBoundingClientRect() : (anchor ?? null);
-      const left = anchorRect === null ? 16 : Math.max(8, Math.min(anchorRect.right - width, window.innerWidth - width - 8));
-      const top = anchorRect === null ? window.innerHeight - height - 24 : Math.max(8, Math.min(anchorRect.bottom + 8, window.innerHeight - height - 24));
+      const anchorRect = frameAnchorRect(anchor);
+      // Clamp to the visual viewport (keyboard/zoom safe) plus the measured
+      // safe-area insets, never just layout innerWidth/innerHeight.
+      const viewport = window.visualViewport;
+      const offsetLeft = viewport && Number.isFinite(viewport.offsetLeft) ? viewport.offsetLeft : 0;
+      const offsetTop = viewport && Number.isFinite(viewport.offsetTop) ? viewport.offsetTop : 0;
+      const viewWidth = viewport && Number.isFinite(viewport.width) ? viewport.width : window.innerWidth;
+      const viewHeight = viewport && Number.isFinite(viewport.height) ? viewport.height : window.innerHeight;
+      const gutter = 8;
+      const minLeft = offsetLeft + Math.max(gutter, safeInset("left"));
+      const maxLeft = offsetLeft + viewWidth - Math.max(gutter, safeInset("right")) - width;
+      const minTop = offsetTop + Math.max(gutter, safeInset("top"));
+      const maxTop = offsetTop + viewHeight - Math.max(gutter, safeInset("bottom")) - height;
+      const clamp = (value, min, max) => Math.max(min, Math.min(value, Math.max(min, max)));
+      let left;
+      let top;
+      if (anchorRect === null) {
+        left = clamp(offsetLeft + (viewWidth - width) / 2, minLeft, maxLeft);
+        top = clamp(maxTop, minTop, maxTop);
+      } else {
+        left = clamp(anchorRect.right - width, minLeft, maxLeft);
+        const below = anchorRect.bottom + 8;
+        const above = anchorRect.top - 8 - height;
+        if (below <= maxTop) top = clamp(below, minTop, maxTop);
+        else if (above >= minTop) top = clamp(above, minTop, maxTop);
+        else top = clamp(below, minTop, maxTop);
+      }
       pop.style.left = `${Math.round(left)}px`;
       pop.style.top = `${Math.round(top)}px`;
       const backdrop = document.createElement("div");
@@ -13627,7 +13675,16 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
       return h(MenuItemButton, {
         icon: frameIcon(),
         onSelect: (event) => {
-          const anchorRect = event?.currentTarget?.getBoundingClientRect?.() ?? null;
+          // Capture the real menu row while it is still mounted; the menu is
+          // destroyed by setMenuOpen(false) before showFramePalette runs.
+          const current = event?.currentTarget;
+          let anchor = current instanceof Element && current.getBoundingClientRect().width > 0 ? current : null;
+          if (anchor === null) {
+            const label = t("frame.menu");
+            anchor = [...document.querySelectorAll('[role="menuitem"], [role="menu"] button')]
+              .find((node) => (node.innerText || "").trim() === label) ?? null;
+          }
+          const anchorRect = frameAnchorRect(anchor);
           if (typeof setMenuOpen === "function") setMenuOpen(false);
           setTimeout(() => showFramePalette(sessionId, anchorRect), 0);
         },
@@ -17788,6 +17845,15 @@ html[data-rdsh-safe-right] #root { box-sizing: border-box; padding-right: env(sa
 /* iOS 26 standalone native gap: the home indicator is in the unpainted strip
    below the web view, so an inner bottom safe-area pad only widens the blank. */
 html[data-rdsh-native-gap][data-rdsh-safe-bottom] #root { padding-bottom: 0 !important; }
+/* The bottom safe area belongs to the DSH AppFrame, not #root. Padding #root
+   reserves a transparent strip below the frame, so the native drawer and its
+   mask stop short of the screen edge. Keep the #root fallback until the frame
+   is tagged, then let the frame paint through the strip and give the drawer
+   its own bottom padding. The keyboard already ends the web view above the
+   home indicator, and a dock owns its own 27px strip. */
+html[data-rdsh-safe-bottom]:has([data-rdsh-frame]) #root { padding-bottom: 0 !important; }
+html[data-rdsh-safe-bottom]:not([data-rdsh-keyboard]):not([data-rdsh-has-dock]) [data-rdsh-frame] { padding-bottom: env(safe-area-inset-bottom, 0px) !important; }
+html[data-rdsh-safe-bottom]:not([data-rdsh-keyboard]) [data-rdsh-frame] [class*="sidebarCol"] { padding-bottom: env(safe-area-inset-bottom, 0px) !important; }
 
 /* #35: the kebab and its menu. The kebab is only ever created inside the
    phone query by decoratePreviewTools; the wide desktop has no node. */
