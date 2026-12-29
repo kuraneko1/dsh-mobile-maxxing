@@ -15856,15 +15856,19 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
   bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--rdsh-safe-bottom, 0px)) + 104px);
   max-width: calc(100vw - 48px); box-sizing: border-box;
   padding: 9px 14px; border-radius: 999px;
-  background: var(--dsw-alias-toast-bg, #353638); color: var(--dsw-alias-toast-label, #f9fafb);
-  border: .5px solid var(--dsw-alias-border-l3, rgba(255,255,255,.16));
+  background: #ffffff; color: #1f2328;
+  border: .5px solid rgba(15,23,42,.14);
+  box-shadow: 0 8px 24px rgba(15,23,42,.16);
   font-size: 13px; line-height: 1.4; text-align: center; pointer-events: none;
   opacity: 0; transform: translateX(-50%) translateY(6px);
   transition: opacity .16s ease, transform .16s ease;
 }
 .rdsh-mux-toast[data-show] { opacity: 1; transform: translateX(-50%); }
-
-
+body[data-ds-dark-theme] .rdsh-mux-toast {
+  background: #25262a; color: #f2f4f7;
+  border-color: rgba(255,255,255,.16);
+  box-shadow: 0 10px 28px rgba(0,0,0,.42);
+}
 .rdsh-mux-section { display: flex; flex-direction: column; gap: 12px; color: var(--dsw-alias-label-primary, #f9fafb); }
 .rdsh-mux-more-settings > summary { cursor: pointer; min-height: 44px; padding: 12px; box-sizing: border-box; }
 .rdsh-mux-more-settings > *:not(summary) { margin-top: 12px; }
@@ -16182,6 +16186,23 @@ html[data-rdsh-device-mode="mobile"] [data-shortcut-modal="settings"] [class*="_
 
 @property --rdsh-question-angle { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
 @keyframes rdsh-question-glow { to { --rdsh-question-angle: 360deg; } }
+/* The in-app notification banner is a DSH Toast primitive tagged with this
+   package's icon. Follow the DSH theme attribute rather than OS colour
+   preference; other Toast instances keep their stock surface. */
+[role="alert"]:has([data-rdsh-notice-icon]) {
+  background: #ffffff !important; color: #1f2328 !important;
+  border: .5px solid rgba(15,23,42,.14) !important;
+  box-shadow: 0 10px 30px rgba(15,23,42,.16) !important;
+}
+[role="alert"]:has([data-rdsh-notice-icon]) [data-rdsh-notice-icon] { color: #2563eb; }
+[role="alert"]:has([data-rdsh-notice-icon]) button { color: #2563eb !important; }
+body[data-ds-dark-theme] [role="alert"]:has([data-rdsh-notice-icon]) {
+  background: #25262a !important; color: #f2f4f7 !important;
+  border-color: rgba(255,255,255,.16) !important;
+  box-shadow: 0 12px 32px rgba(0,0,0,.45) !important;
+}
+body[data-ds-dark-theme] [role="alert"]:has([data-rdsh-notice-icon]) [data-rdsh-notice-icon] { color: #6ea8ff; }
+body[data-ds-dark-theme] [role="alert"]:has([data-rdsh-notice-icon]) button { color: #6ea8ff !important; }
 html[data-rdsh-device-mode="mobile"] body > [role="alert"]:has([data-rdsh-notice-icon]) { max-width: calc(100vw - 32px); box-sizing: border-box; }
 html[data-rdsh-device-mode="mobile"] body > [role="alert"]:has([data-rdsh-notice-icon]) > span:last-child { display: flex; flex: 1 1 auto; align-items: center; min-width: 0; }
 html[data-rdsh-device-mode="mobile"] body > [role="alert"]:has([data-rdsh-notice-icon]) button { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; align-self: center; min-height: 44px; min-width: 56px; margin-left: auto; padding: 6px 12px; border: 1px solid currentColor; border-radius: 9px; font: inherit; font-weight: 600; text-decoration: none; }
