@@ -5031,8 +5031,14 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
     // dock() moves a pane's existing tabs; never close or stop their resources.
     function dockLegacyFloatingTabs() {
       if (!phone()) return;
-      const sidebar = optionalService("sidebarRight");
-      if (typeof sidebar?.dock !== "function") return;
+      let sidebar = null;
+      try {
+        sidebar = optionalService("sidebarRight");
+        if (typeof sidebar?.dock !== "function") return;
+      } catch (error) {
+        /* optional service unavailable in this DSH release */
+        return;
+      }
       const current = shownSessionId();
       if (!current) return;
       for (const pane of document.querySelectorAll("[data-dockkit-float]")) {
@@ -6602,12 +6608,24 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
     /** Follow the projections the header chips mirror: Session list, jobs, status. */
     function watchActivitySources() {
       if (!phone()) return;
-      const sessions = sessionsService();
-      watchActivitySource("list", sessions?.list ?? null);
-      const jobs = optionalService("jobs");
-      watchActivitySource("jobs", jobs?.state ?? null);
-      const uiSession = optionalService("uiSession");
-      watchActivitySource("status", uiSession?.sessionStatus ?? null);
+      try {
+        const sessions = sessionsService();
+        watchActivitySource("list", sessions?.list ?? null);
+      } catch (error) {
+        /* optional service unavailable in this DSH release */
+      }
+      try {
+        const jobs = optionalService("jobs");
+        watchActivitySource("jobs", jobs?.state ?? null);
+      } catch (error) {
+        /* jobs.state is an injected member in newer DSH releases */
+      }
+      try {
+        const uiSession = optionalService("uiSession");
+        watchActivitySource("status", uiSession?.sessionStatus ?? null);
+      } catch (error) {
+        /* uiSession.sessionStatus is an injected service in newer DSH releases */
+      }
     }
 
     function stopActivityPoll() {

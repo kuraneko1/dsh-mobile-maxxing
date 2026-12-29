@@ -1109,6 +1109,32 @@ test("#40 a decorate pass completes when two services disappear mid-pass", () =>
 	assert.equal(subagent.getAttribute("data-rdsh-activity-state"), "idle", "the later chip was still processed");
 });
 
+test("#157 an optional service that rejects member access does not abort the activity pass", () => {
+	const harness = createServices();
+	harness.jobsIn("s1", [{ id: "job-1", status: "running" }]);
+	const shell = chip("1 background job running");
+	const errors = [];
+	const booted = boot({
+		services: {
+			...harness.services,
+			uiSession: {
+				get sessionStatus() {
+					throw new Error('cannot get property "uiSession.sessionStatus" without inject');
+				},
+			},
+		},
+		console: { ...console, error: (...args) => errors.push(args) },
+		configureDocument(doc) {
+			doc.headerButtons = [shell];
+		},
+	});
+	showSession(booted, "s1");
+	decorateChips(booted, [shell]);
+	assert.deepEqual(errors, [], "the injected-member exception must not surface as a decorate failure");
+	assert.equal(shell.getAttribute("data-rdsh-activity-state"), "running");
+	assert.equal(harness.jobState.listenerCount, 1, "the jobs source must stay subscribed after uiSession rejects");
+});
+
 test("#40 a replaced sessions service releases the old list subscription", () => {
 	const harness = createServices();
 	harness.jobsIn("s1", [{ id: "job-1", status: "running" }]);
