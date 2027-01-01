@@ -7286,7 +7286,7 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
         row.className = `${navClasses.rowClass} rdsh-mux-settings-row`;
         row.setAttribute("aria-label", settingsLabel);
         row.setAttribute("data-rdsh-settings-row", "");
-        row.innerHTML = `<span class="${navClasses.glyphClass}" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="2.1"/><path d="M6.9 1.9h2.2l.35 1.5 1.28.74 1.45-.5 1.1 1.9-1.05 1.1.1 1.48 1.05 1.1-1.1 1.9-1.45-.5-1.28.74-.35 1.5H6.9l-.35-1.5-1.28-.74-1.45.5-1.1-1.9 1.05-1.1-.1-1.48-1.05-1.1 1.1-1.9 1.45.5 1.28-.74z"/></svg></span><span class="${navClasses.titleClass} ${navClasses.wideClass}">${settingsLabel}</span>`;
+        row.innerHTML = `<span class="${navClasses.glyphClass}" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="2.1"/><path d="M6.9 2.52h2.2l.35 1.5 1.28.74 1.45-.5 1.1 1.9-1.05 1.1.1 1.48 1.05 1.1-1.1 1.9-1.45-.5-1.28.74-.35 1.5H6.9l-.35-1.5-1.28-.74-1.45.5-1.1-1.9 1.05-1.1-.1-1.48-1.05-1.1 1.1-1.9 1.45.5 1.28-.74z"/></svg></span><span class="${navClasses.titleClass} ${navClasses.wideClass}">${settingsLabel}</span>`;
         row.addEventListener("click", (event) => {
           event.preventDefault();
           event.stopPropagation();
